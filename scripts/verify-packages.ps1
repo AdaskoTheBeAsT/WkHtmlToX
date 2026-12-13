@@ -101,9 +101,9 @@ $tfms = $Frameworks -join ';'
     <PackageReference Include="AdaskoTheBeAsT.WkHtmlToX.DependencyInjection" Version="[$version]" />
     <PackageReference Include="AdaskoTheBeAsT.WkHtmlToX.Hosting" Version="[$version]" />
     <PackageReference Include="AdaskoTheBeAsT.WkHtmlToX.native.win.x64" Version="[0.12.6]" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="[10.0.15]" Condition="'`$(TargetFramework)' == 'net10.0'" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="[11.0.0]" Condition="'`$(TargetFramework)' == 'net11.0'" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="[11.0.0]" Condition="'`$(TargetFramework)' == 'net481' or '`$(TargetFramework)' == 'net48' or '`$(TargetFramework)' == 'net472'" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="[10.0.16]" Condition="'`$(TargetFramework)' == 'net10.0'" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="[11.0.1]" Condition="'`$(TargetFramework)' == 'net11.0'" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" Version="[11.0.1]" Condition="'`$(TargetFramework)' == 'net481' or '`$(TargetFramework)' == 'net48' or '`$(TargetFramework)' == 'net472'" />
   </ItemGroup>
 </Project>
 "@ | Set-Content (Join-Path $consumer 'Consumer.csproj')
