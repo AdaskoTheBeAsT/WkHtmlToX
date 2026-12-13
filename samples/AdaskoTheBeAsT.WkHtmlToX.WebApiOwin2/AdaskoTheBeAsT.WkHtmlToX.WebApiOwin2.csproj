@@ -14,7 +14,7 @@
     <!--<GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>-->
     <GeneratedBindingRedirectsAction>Overwrite</GeneratedBindingRedirectsAction>
     <!--<AppendTargetFrameworkToOutputPath>true</AppendTargetFrameworkToOutputPath>-->
-    <MicrosoftNetCompilersToolset_Version>5.6.0</MicrosoftNetCompilersToolset_Version>
+    <MicrosoftNetCompilersToolset_Version>5.12.0</MicrosoftNetCompilersToolset_Version>
     <MicrosoftCodeDomProvidersDotNetCompilerPlatform_Version>4.1.0</MicrosoftCodeDomProvidersDotNetCompilerPlatform_Version>
     <VisualStudioVersion>18.0</VisualStudioVersion>
     <MvcBuildViews>false</MvcBuildViews>
@@ -29,7 +29,7 @@
     <PackageReference Include="Microsoft.AspNet.WebApi.Core" Version="5.3.0" />    
     <PackageReference Include="Microsoft.AspNet.WebApi.Owin" Version="5.3.0" />    
     <PackageReference Include="Microsoft.AspNet.WebApi.WebHost" Version="5.3.0" />
-    <PackageReference Include="Microsoft.IO.RecyclableMemoryStream" Version="3.0.1" />
+    <PackageReference Include="Microsoft.IO.RecyclableMemoryStream" Version="4.0.1" />
     <PackageReference Include="Microsoft.Owin" Version="4.2.3" />
     <PackageReference Include="Microsoft.Owin.Cors" Version="4.2.3" />
     <PackageReference Include="Microsoft.Owin.Host.SystemWeb" Version="4.2.3" />
@@ -40,10 +40,10 @@
     </PackageReference>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Owin" Version="1.0.0" />
-    <PackageReference Include="Serilog" Version="4.4.0" />
+    <PackageReference Include="Serilog" Version="4.4.2" />
     <PackageReference Include="Serilog.Exceptions" Version="8.4.0" />
-    <PackageReference Include="Serilog.Settings.AppSettings" Version="3.0.0" />
-    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+    <PackageReference Include="Serilog.Settings.AppSettings" Version="3.1.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="8.0.0" />
     <PackageReference Include="SerilogWeb.Classic" Version="5.1.66" />
     <PackageReference Include="SimpleInjector" Version="5.6.0" />
     <PackageReference Include="SimpleInjector.Integration.WebApi" Version="5.5.0" />
