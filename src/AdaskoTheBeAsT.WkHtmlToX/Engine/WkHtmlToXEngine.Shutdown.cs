@@ -54,9 +54,16 @@ public sealed partial class WkHtmlToXEngine
         var shutdown = ShutdownAsync();
         var timeout = (_worker as WkHtmlToXWorker)?.DisposeTimeout ?? Timeout.InfiniteTimeSpan;
 #pragma warning disable VSTHRD002 // Synchronous compatibility API bounds only its wait, not pipeline ownership.
-        if (timeout == Timeout.InfiniteTimeSpan
-            || Task.WhenAny(shutdown, Task.Delay(timeout)).GetAwaiter().GetResult() == shutdown)
+        if (timeout == Timeout.InfiniteTimeSpan)
         {
+            shutdown.GetAwaiter().GetResult();
+            return;
+        }
+
+        using var delayCts = new CancellationTokenSource();
+        if (Task.WhenAny(shutdown, Task.Delay(timeout, delayCts.Token)).GetAwaiter().GetResult() == shutdown)
+        {
+            delayCts.Cancel();
             shutdown.GetAwaiter().GetResult();
         }
 #pragma warning restore VSTHRD002

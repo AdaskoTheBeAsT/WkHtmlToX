@@ -182,6 +182,51 @@ public sealed class RequestShutdownTest
     }
 
     [Fact]
+    public void SynchronousDisposeWithFiniteTimeoutShouldCompleteAndTerminate()
+    {
+        var fixture = new NativeRuntimeTestFixture();
+        using var worker = new WkHtmlToXWorker(fixture.Factory, new ExecutionWorkerOptions { DisposeTimeout = TimeSpan.FromSeconds(30) });
+        using (var engine = new WkHtmlToXEngine(worker))
+        {
+            engine.Initialize();
+        }
+
+        fixture.Pdf.Verify(m => m.Terminate(), Times.Once);
+    }
+
+    [Fact]
+    public async Task SynchronousDisposeWithPositiveTimeoutExpiryMustNotBypassInputDrainAsync()
+    {
+        var fixture = new NativeRuntimeTestFixture();
+        using var input = new RequestTestStream(gateReads: true);
+        await using var worker = new WkHtmlToXWorker(fixture.Factory, new ExecutionWorkerOptions { DisposeTimeout = TimeSpan.FromMilliseconds(20) });
+        await using var engine = new WkHtmlToXEngine(worker);
+        var document = NativeRuntimeTestFixture.PdfDocument();
+        document.ObjectSettings[0].HtmlContent = null;
+        document.ObjectSettings[0].HtmlContentStream = input;
+        await engine.InitializeAsync(TestContext.Current.CancellationToken);
+        var conversion = engine.ConvertPdfAsync(document, _ => Stream.Null, TestContext.Current.CancellationToken);
+        try
+        {
+#pragma warning disable VSTHRD003 // Deterministic input gate.
+            await input.Entered.Task;
+#pragma warning restore VSTHRD003
+#pragma warning disable IDISP016, MA0042, VSTHRD103, S6966, S5034 // Reproduce synchronous disposal when a positive timeout expires before drain completes.
+            engine.Dispose();
+#pragma warning restore IDISP016, MA0042, VSTHRD103, S6966, S5034
+            fixture.Pdf.Verify(m => m.Terminate(), Times.Never);
+            input.Release.TrySetResult(true);
+            (await conversion).Success.Should().BeTrue();
+            await engine.ShutdownAsync(TestContext.Current.CancellationToken);
+            fixture.Pdf.Verify(m => m.Terminate(), Times.Once);
+        }
+        finally
+        {
+            input.Release.TrySetResult(true);
+        }
+    }
+
+    [Fact]
     public async Task PreCanceledShutdownWaitShouldStillCloseAdmissionAndDrainInputAsync()
     {
         var fixture = new NativeRuntimeTestFixture();
