@@ -19,7 +19,7 @@ internal abstract class LibraryLoaderPosix
 
         try
         {
-            _ = NativeLibraryBinding.Load(path);
+            _ = NativeLibraryBinding.Load(path, isWindows: false);
         }
         catch (Win32Exception ex)
         {

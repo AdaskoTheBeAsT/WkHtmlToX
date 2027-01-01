@@ -17,7 +17,7 @@ internal sealed class LibraryLoaderWindows
 
         try
         {
-            _ = NativeLibraryBinding.Load(path);
+            _ = NativeLibraryBinding.Load(path, isWindows: true);
         }
         catch (Win32Exception ex)
         {

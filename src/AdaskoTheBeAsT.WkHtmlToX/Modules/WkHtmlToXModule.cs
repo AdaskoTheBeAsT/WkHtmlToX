@@ -26,7 +26,7 @@ internal abstract class WkHtmlToXModule
     private const int MaxCopyBufferSize = 81920;
 #endif
 
-    protected static WkHtmlToXNativeApi Api => NativeLibraryBinding.Api;
+    protected static IWkHtmlToXNativeApi Api => NativeLibraryBinding.Api;
 
     public abstract int Initialize(
         int useGraphics);

@@ -7,20 +7,25 @@ namespace AdaskoTheBeAsT.WkHtmlToX.Loaders;
 
 internal static class NativeLibraryBinding
 {
-    private static readonly ProcessPinnedLibrary<WkHtmlToXNativeApi> PinnedLibrary = new();
-    private static WkHtmlToXNativeApi? _api;
+    private static readonly ProcessPinnedLibrary<IWkHtmlToXNativeApi> PinnedLibrary = new();
+    private static IWkHtmlToXNativeApi? _api;
 
-    internal static WkHtmlToXNativeApi Api =>
+    internal static IWkHtmlToXNativeApi Api =>
         Volatile.Read(ref _api)
         ?? PinnedLibrary.Binding
         ?? throw new InvalidOperationException("Load the native library before invoking it.");
 
-    internal static WkHtmlToXNativeApi Load(string path)
+    internal static IWkHtmlToXNativeApi Load(string path, bool isWindows)
     {
         var api = PinnedLibrary.GetOrLoad(
             path,
-            static library => new WkHtmlToXNativeApi(library));
+            CreateBindingFactory(isWindows));
         Volatile.Write(ref _api, api);
         return api;
     }
+
+    internal static Func<UnmanagedLibrary, IWkHtmlToXNativeApi> CreateBindingFactory(bool isWindows) =>
+        isWindows
+            ? static library => new WkHtmlToXWindowsNativeApi(library)
+            : static library => new WkHtmlToXPosixNativeApi(library);
 }
