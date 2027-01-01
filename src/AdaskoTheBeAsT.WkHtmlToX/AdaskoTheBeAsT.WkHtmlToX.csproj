@@ -29,8 +29,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="AdaskoTheBeAsT.Interop.Unmanaged" Version="[5.1.0,6.0.0)" />
-    <PackageReference Include="AdaskoTheBeAsT.Interop.Execution" Version="[3.1.0,4.0.0)" />
+    <PackageReference Include="AdaskoTheBeAsT.Interop.Unmanaged" Version="[6.0.0,7.0.0)" />
+    <PackageReference Include="AdaskoTheBeAsT.Interop.Unmanaged.Generators" Version="[6.0.0,7.0.0)" PrivateAssets="all" />
+    <PackageReference Include="AdaskoTheBeAsT.Interop.Execution" Version="[6.0.0,7.0.0)" />
   </ItemGroup>
 
   <ItemGroup>

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
 using AdaskoTheBeAsT.WkHtmlToX.Exceptions;
 using AdaskoTheBeAsT.WkHtmlToX.Settings;
@@ -25,6 +26,8 @@ internal sealed class PdfProcessor
 
     public IWkHtmlToPdfModule PdfModule { get; }
 
+    protected override IWkHtmlToXModule Module => PdfModule;
+
     public bool Convert(IHtmlToPdfDocument document, Func<int, Stream> createStreamFunc)
         => ConvertWithResult(document, createStreamFunc, CancellationToken.None).ToLegacyResult();
 
@@ -33,24 +36,19 @@ internal sealed class PdfProcessor
         Func<int, Stream> createStreamFunc,
         CancellationToken cancellationToken)
     {
-#if !NET8_0_OR_GREATER
+#if NET
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(createStreamFunc);
+#else
         if (document is null)
         {
             throw new ArgumentNullException(nameof(document));
         }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(document);
-#endif
 
-#if !NET8_0_OR_GREATER
         if (createStreamFunc is null)
         {
             throw new ArgumentNullException(nameof(createStreamFunc));
         }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(createStreamFunc);
 #endif
 
         if (document.ObjectSettings.Count == 0)
@@ -71,14 +69,13 @@ internal sealed class PdfProcessor
         IHtmlToPdfDocument document,
         CancellationToken cancellationToken = default)
     {
-#if !NET8_0_OR_GREATER
+#if NET
+        ArgumentNullException.ThrowIfNull(document);
+#else
         if (document is null)
         {
             throw new ArgumentNullException(nameof(document));
         }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(document);
 #endif
 
         var globalSettings = IntPtr.Zero;
@@ -124,14 +121,13 @@ internal sealed class PdfProcessor
         PdfObjectSettings pdfObjectSettings,
         CancellationToken cancellationToken = default)
     {
-#if !NET8_0_OR_GREATER
+#if NET
+        ArgumentNullException.ThrowIfNull(pdfObjectSettings);
+#else
         if (pdfObjectSettings is null)
         {
             throw new ArgumentNullException(nameof(pdfObjectSettings));
         }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(pdfObjectSettings);
 #endif
         if (!string.IsNullOrEmpty(pdfObjectSettings.HtmlContent))
         {
@@ -162,14 +158,13 @@ internal sealed class PdfProcessor
         IntPtr objectSettings,
         PdfObjectSettings pdfObjectSettings)
     {
-#if !NET8_0_OR_GREATER
+#if NET
+        ArgumentNullException.ThrowIfNull(pdfObjectSettings);
+#else
         if (pdfObjectSettings is null)
         {
             throw new ArgumentNullException(nameof(pdfObjectSettings));
         }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(pdfObjectSettings);
 #endif
 
         if (string.IsNullOrEmpty(pdfObjectSettings.HtmlContent))
@@ -199,7 +194,7 @@ internal sealed class PdfProcessor
         IntPtr objectSettings,
         byte[] htmlContentByteArray)
     {
-#if NETCOREAPP3_0_OR_GREATER
+#if NET
         if (htmlContentByteArray.Length > 0 && htmlContentByteArray[^1] == byte.MinValue)
 #else
         if (htmlContentByteArray.Length > 0 && htmlContentByteArray[htmlContentByteArray.Length - 1] == byte.MinValue)
@@ -211,7 +206,7 @@ internal sealed class PdfProcessor
 
         var terminated = new byte[htmlContentByteArray.Length + 1];
         Array.Copy(htmlContentByteArray, terminated, htmlContentByteArray.Length);
-#if NETCOREAPP3_0_OR_GREATER
+#if NET
         terminated[^1] = byte.MinValue;
 #else
         terminated[terminated.Length - 1] = byte.MinValue;
@@ -225,14 +220,13 @@ internal sealed class PdfProcessor
         Stream htmlContentStream,
         CancellationToken cancellationToken = default)
     {
-#if !NET8_0_OR_GREATER
+#if NET
+        ArgumentNullException.ThrowIfNull(htmlContentStream);
+#else
         if (htmlContentStream is null)
         {
             throw new ArgumentNullException(nameof(htmlContentStream));
         }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(htmlContentStream);
 #endif
 
         if (!htmlContentStream.CanRead || !htmlContentStream.CanSeek)
@@ -365,6 +359,6 @@ internal sealed class PdfProcessor
             NativeCleanup.Attempt(() => PdfModule.DestroyGlobalSetting(globalSettings), failures);
         }
 
-        NativeCleanup.ThrowIfFailed(failures, originalFailure);
+        NativeCleanup.ThrowIfFailed(failures, originalFailure, "Native conversion setup and cleanup failed.");
     }
 }

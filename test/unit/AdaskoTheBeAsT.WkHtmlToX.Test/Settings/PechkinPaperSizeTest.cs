@@ -13,7 +13,7 @@ public sealed class PechkinPaperSizeTest
 {
     public static IEnumerable<PaperKind> GetConvertiblePaperKinds()
     {
-#if NET5_0_OR_GREATER
+#if NET
         var paperKinds = Enum.GetValues<PaperKind>();
 #else
         var paperKinds = Enum.GetValues(typeof(PaperKind)).Cast<PaperKind>();

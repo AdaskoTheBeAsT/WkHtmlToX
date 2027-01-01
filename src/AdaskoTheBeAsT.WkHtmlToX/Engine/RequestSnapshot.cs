@@ -96,7 +96,7 @@ internal static class RequestSnapshot
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 checkPending.Invoke();
-#if NET8_0_OR_GREATER
+#if NET
                 var read = await stream.ReadAsync(buffer.AsMemory(offset, length - offset), cancellationToken).ConfigureAwait(false);
 #else
                 var read = await stream.ReadAsync(buffer, offset, length - offset, cancellationToken).ConfigureAwait(false);

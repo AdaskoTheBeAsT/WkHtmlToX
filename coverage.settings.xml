@@ -1,14 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Configuration>
     <CodeCoverage>
+        <!-- Avoid Linux test-host crashes in the dynamic coverage profiler (microsoft/codecoverage#253). -->
+        <EnableDynamicManagedInstrumentation>False</EnableDynamicManagedInstrumentation>
+        <EnableStaticManagedInstrumentation>True</EnableStaticManagedInstrumentation>
         <ModulePaths>
+            <IncludeDirectories>
+                <Directory Recursive="true">test</Directory>
+            </IncludeDirectories>
             <Include>
                 <!-- instrument all managed modules by default -->
                 <ModulePath>(?i)(^|.*[\\/])AdaskoTheBeAsT\.[^\\/]*\.(dll|exe)$</ModulePath>
             </Include>
             <Exclude>
                 <!-- exclude test assemblies -->
-                <ModulePath>(?i)(^|.*[\\/])[^\\/]*\.(test|tests|integrationtest|integrationtests)\.dll$</ModulePath>
+                <ModulePath>(?i)(^|.*[\\/])[^\\/]*\.(test|tests|integrationtest|integrationtests)\.(dll|exe)$</ModulePath>
             </Exclude>
         </ModulePaths>
 

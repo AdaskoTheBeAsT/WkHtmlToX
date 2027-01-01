@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using AdaskoTheBeAsT.Interop.Execution;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
 using AdaskoTheBeAsT.WkHtmlToX.Documents;
 using AdaskoTheBeAsT.WkHtmlToX.Engine;

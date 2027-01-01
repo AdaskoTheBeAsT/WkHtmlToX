@@ -106,7 +106,7 @@ public sealed class PdfConverterSteps
 #pragma warning restore S8969 // Null-forgiving operators should not be redundant
 #pragma warning restore RCS1212 // Remove redundant assignment.
 
-#if NET8_0_OR_GREATER
+#if NET
 #pragma warning disable S2583 // Conditionally executed code should be reachable
             if (stream != null)
             {

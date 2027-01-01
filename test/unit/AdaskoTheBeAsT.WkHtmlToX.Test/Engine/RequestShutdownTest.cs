@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using AdaskoTheBeAsT.Interop.Execution;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Engine;
 using AwesomeAssertions;
 using Moq;
@@ -117,7 +118,7 @@ public sealed class RequestShutdownTest
             await output.Entered.Task;
 #pragma warning restore VSTHRD003
             var wait = engine.ShutdownAsync(mode, deadline.Token);
-#if NET8_0_OR_GREATER
+#if NET
             await deadline.CancelAsync();
 #else
             deadline.Cancel();

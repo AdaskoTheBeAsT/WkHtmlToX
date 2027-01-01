@@ -21,8 +21,8 @@ WkHtmlToX runs the native renderer on one dedicated thread.
   [Windows Nano Server x64](#windows-nano-server-sample) or
   [Ubuntu Linux x64](#linux-container-sample). Both render in process and expose
   `/health` and `/pdf`.
-- 🔧 **Interop update:** Interop.Execution moves to 3.1 or later in the 3.x
-  series, and Interop.Unmanaged to 5.1 or later in the 5.x series. Advanced worker
+- 🔧 **Interop update:** Interop.Execution (and its DI/Hosting packages) and
+  Interop.Unmanaged move to 6.0 or later in the 6.x series. Advanced worker
   startup hooks now reject calls back into the engine instead of risking a startup hang.
 
 See the [14.0.0 upgrade checklist](#migration-to-1400) and the [changelog](CHANGELOG.md).
@@ -361,8 +361,8 @@ restrictions. They are not implemented by this in-process package.
 Managed targets: `net472`, `net48`, `net481`, `net10.0`, and `net11.0`.
 Version 14.0.0 drops .NET 8 and .NET 9. Applications on those runtimes must
 upgrade to .NET 10 or later to use this release. There is no `netstandard2.0`
-or `net462` asset. All targets require at least Interop.Execution 3.1 and
-Interop.Unmanaged 5.1. See the [upgrade checklist](#migration-to-1400) for exact ranges.
+or `net462` asset. All targets require at least Interop.Execution 6.0 and
+Interop.Unmanaged 6.0. See the [upgrade checklist](#migration-to-1400) for exact ranges.
 
 | Native environment             | Status                                                                                   |
 | ------------------------------ | ---------------------------------------------------------------------------------------- |
@@ -468,10 +468,10 @@ On Windows with Docker Desktop, switch to Linux containers or add
    packages you use on the same version.
 2. 🎯 **Check your target framework.** Retarget .NET 8 and .NET 9 applications to
    .NET 10 or later. The .NET Framework 4.7.2, 4.8, and 4.8.1 assets remain available.
-3. 🔧 **Update direct dependency pins.** Interop.Execution and its integration packages
-   require `[3.1.0,4.0.0)`; Interop.Unmanaged requires `[5.1.0,6.0.0)`.
+3. 🔧 **Update direct dependency pins.** Interop.Execution (and its DI/Hosting
+   packages) and Interop.Unmanaged require `[6.0.0,7.0.0)`.
    If you pin Microsoft.Extensions DI or Hosting abstractions, use
-   `[10.0.15,11.0.0)` on .NET 10 and `[11.0.0,12.0.0)` on .NET 11 or .NET Framework.
+   `[10.0.16,11.0.0)` on .NET 10 and `[11.0.1,12.0.0)` on .NET 11 or .NET Framework.
 4. 🧵 **Review advanced worker startup hooks.** Do not call back into the engine
    to initialize it, convert documents, or start shutdown. The engine rejects
    these calls instead of blocking startup.

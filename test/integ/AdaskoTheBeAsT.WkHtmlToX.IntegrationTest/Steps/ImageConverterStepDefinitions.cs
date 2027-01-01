@@ -82,7 +82,7 @@ public sealed class ImageConverterStepDefinitions
         var document = _htmlToImageDocument ?? throw new InvalidOperationException("The image document has not been created.");
         for (var i = 0; i < count; i++)
         {
-#if NET8_0_OR_GREATER
+#if NET
             await using var stream = _recyclableMemoryStreamManager.GetStream();
 #else
             using var stream = _recyclableMemoryStreamManager.GetStream();

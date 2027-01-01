@@ -1,6 +1,6 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
-#if !NET8_0_OR_GREATER
+#if NETFRAMEWORK
 using System.Runtime.Serialization;
 #endif
 
@@ -27,7 +27,7 @@ public class InvalidPlatformIdentifierException
     {
     }
 
-#if !NET8_0_OR_GREATER
+#if NETFRAMEWORK
     protected InvalidPlatformIdentifierException(SerializationInfo info, StreamingContext context)
         : base(info, context)
     {

@@ -189,7 +189,7 @@ public sealed class WorkerOptionsTest
         };
         await using var engine = new WkHtmlToXEngine(configuration);
         configuration.WorkerOptions.ShutdownMode = WkHtmlToXShutdownMode.Drain;
-#if NET8_0_OR_GREATER
+#if NET
         await using var input = new RequestTestStream(gateReads: true);
 #else
         using var input = new RequestTestStream(gateReads: true);

@@ -1,14 +1,13 @@
 using System;
-using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
-using System.Text;
+using System.IO;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
 using AdaskoTheBeAsT.WkHtmlToX.Exceptions;
-using AdaskoTheBeAsT.WkHtmlToX.Native;
-using AdaskoTheBeAsT.WkHtmlToX.Utils;
 
 namespace AdaskoTheBeAsT.WkHtmlToX.Modules;
 
+#pragma warning disable S6640 // Unsafe stackalloc and fixed pins are bounded and validated.
 [ExcludeFromCodeCoverage]
 internal sealed class WkHtmlToPdfModule
     : WkHtmlToXModule,
@@ -16,162 +15,179 @@ internal sealed class WkHtmlToPdfModule
 {
     public override int Initialize(
         int useGraphics) =>
-        PdfNativeMethods.wkhtmltopdf_init(useGraphics);
+        Api.PdfInit(useGraphics);
 
-    public override int Terminate() => PdfNativeMethods.wkhtmltopdf_deinit();
+    public override int Terminate() => Api.PdfDeinit();
 
-    public override int ExtendedQt() => PdfNativeMethods.wkhtmltopdf_extended_qt();
+    public override int ExtendedQt() => Api.PdfExtendedQt();
 
-    public override IntPtr CreateGlobalSettings() => PdfNativeMethods.wkhtmltopdf_create_global_settings();
+    public override IntPtr CreateGlobalSettings() => Api.PdfCreateGlobalSettings();
 
     public override void DestroyGlobalSetting(
         IntPtr settings) =>
-        PdfNativeMethods.wkhtmltopdf_destroy_global_settings(settings);
+        Api.PdfDestroyGlobalSettings(settings);
 
     public override int SetGlobalSetting(
         IntPtr settings,
         string name,
-        string? value) => PdfNativeMethods.wkhtmltopdf_set_global_setting(settings, name, value);
+        string? value) =>
+        Api.PdfSetGlobalSetting(settings, name, value);
 
     public override IntPtr CreateConverter(
         IntPtr globalSettings) =>
-        PdfNativeMethods.wkhtmltopdf_create_converter(globalSettings);
+        Api.PdfCreateConverter(globalSettings);
 
     public override void DestroyConverter(
         IntPtr converter) =>
-        PdfNativeMethods.wkhtmltopdf_destroy_converter(converter);
+        Api.PdfDestroyConverter(converter);
 
-    public override void SetWarningCallback(
+    public override void SetWarningCallbackPointer(
         IntPtr converter,
-        StringCallback callback) =>
-        PdfNativeMethods.wkhtmltopdf_set_warning_callback(converter, callback);
+        IntPtr callback) =>
+        Api.PdfSetWarningCallback(converter, callback);
 
-    public override void SetErrorCallback(
+    public override void SetErrorCallbackPointer(
         IntPtr converter,
-        StringCallback callback) =>
-        PdfNativeMethods.wkhtmltopdf_set_error_callback(converter, callback);
+        IntPtr callback) =>
+        Api.PdfSetErrorCallback(converter, callback);
 
-    public override void SetPhaseChangedCallback(
+    public override void SetPhaseChangedCallbackPointer(
         IntPtr converter,
-        VoidCallback callback) =>
-        PdfNativeMethods.wkhtmltopdf_set_phase_changed_callback(converter, callback);
+        IntPtr callback) =>
+        Api.PdfSetPhaseChangedCallback(converter, callback);
 
-    public override void SetProgressChangedCallback(
+    public override void SetProgressChangedCallbackPointer(
         IntPtr converter,
-        IntCallback callback) =>
-        PdfNativeMethods.wkhtmltopdf_set_progress_changed_callback(converter, callback);
+        IntPtr callback) =>
+        Api.PdfSetProgressChangedCallback(converter, callback);
 
-    public override void SetFinishedCallback(
+    public override void SetFinishedCallbackPointer(
         IntPtr converter,
-        IntCallback callback) =>
-        PdfNativeMethods.wkhtmltopdf_set_finished_callback(converter, callback);
+        IntPtr callback) =>
+        Api.PdfSetFinishedCallback(converter, callback);
 
     public override bool Convert(
         IntPtr converter) =>
-        PdfNativeMethods.wkhtmltopdf_convert(converter);
+        Api.PdfConvert(converter) != 0;
 
     public override int GetCurrentPhase(
         IntPtr converter) =>
-        PdfNativeMethods.wkhtmltopdf_current_phase(converter);
+        Api.PdfCurrentPhase(converter);
 
     public override int GetPhaseCount(
         IntPtr converter) =>
-        PdfNativeMethods.wkhtmltopdf_phase_count(converter);
+        Api.PdfPhaseCount(converter);
 
     public override int GetHttpErrorCode(
         IntPtr converter) =>
-        PdfNativeMethods.wkhtmltopdf_http_error_code(converter);
+        Api.PdfHttpErrorCode(converter);
 
-    public IntPtr CreateObjectSettings() => PdfNativeMethods.wkhtmltopdf_create_object_settings();
+    public IntPtr CreateObjectSettings() => Api.PdfCreateObjectSettings();
 
     public void DestroyObjectSetting(
         IntPtr settings) =>
-        PdfNativeMethods.wkhtmltopdf_destroy_object_settings(settings);
+        Api.PdfDestroyObjectSettings(settings);
 
     public int SetObjectSetting(
         IntPtr settings,
         string name,
-        string? value) => PdfNativeMethods.wkhtmltopdf_set_object_setting(settings, name, value);
+        string? value) =>
+        Api.PdfSetObjectSetting(settings, name, value);
 
-    public string GetObjectSetting(
+    public unsafe string GetObjectSetting(
         IntPtr settings,
         string name)
     {
-        var buffer = ArrayPool<byte>.Shared.Rent(MaxBufferSize);
+        var buffer = stackalloc byte[MaxBufferSize];
+        var retVal = Api.PdfGetObjectSetting(
+            settings,
+            name,
+            buffer,
+            MaxBufferSize);
+
+        if (retVal != 1)
+        {
+            throw new GetObjectSettingsFailedException($"GetObjectSettings failed for obtaining setting={name}");
+        }
+
         try
         {
-            var retVal = PdfNativeMethods.wkhtmltopdf_get_object_setting(
-                settings,
-                name,
-                buffer,
-                buffer.Length);
-
-            if (retVal != 1)
-            {
-                throw new GetObjectSettingsFailedException($"GetObjectSettings failed for obtaining setting={name}");
-            }
-
-            var nullPos = Array.IndexOf(buffer, byte.MinValue);
-            if (nullPos < 0)
-            {
-                throw new GetObjectSettingsFailedException(
-                    $"GetObjectSettings failed for obtaining setting={name}. Returned value was not null-terminated.");
-            }
-
-            return Encoding.UTF8.GetString(buffer, 0, nullPos);
+            return NativeUtf8View.FromNullTerminated((nint)buffer, MaxBufferSize - 1)
+                .ToManagedString(throwOnInvalidBytes: false);
         }
-        finally
+        catch (InvalidDataException ex)
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            throw new GetObjectSettingsFailedException(
+                $"GetObjectSettings failed for obtaining setting={name}. Returned value was not null-terminated.",
+                ex);
         }
     }
 
-    public void AddObject(
+    public unsafe void AddObject(
         IntPtr converter,
         IntPtr objectSettings,
-        byte[]? data) =>
-        PdfNativeMethods.wkhtmltopdf_add_object(converter, objectSettings, data);
+        byte[]? data)
+    {
+        if (data is null)
+        {
+            Api.PdfAddObject(converter, objectSettings, (byte*)null);
+            return;
+        }
+
+        if (data.Length == 0)
+        {
+            byte empty = 0;
+            Api.PdfAddObject(converter, objectSettings, &empty);
+            return;
+        }
+
+        fixed (byte* ptr = data)
+        {
+            Api.PdfAddObject(converter, objectSettings, ptr);
+        }
+    }
 
     public void AddObject(
         IntPtr converter,
         IntPtr objectSettings,
         string data) =>
-        PdfNativeMethods.wkhtmltopdf_add_object(converter, objectSettings, data);
+        Api.PdfAddObject(converter, objectSettings, data);
 
-    protected override int GetGlobalSettingImpl(
+    protected override unsafe int GetGlobalSettingImpl(
         IntPtr settings,
         string name,
-        byte[] buffer)
-    {
-#if !NET8_0_OR_GREATER
-        if (buffer is null)
-        {
-            throw new ArgumentNullException(nameof(buffer));
-        }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(buffer);
-#endif
-        return PdfNativeMethods.wkhtmltopdf_get_global_setting(
+        byte* buffer,
+        int bufferSize) =>
+        Api.PdfGetGlobalSetting(
             settings,
             name,
             buffer,
-            buffer.Length);
-    }
+            bufferSize);
 
     protected override int GetOutputImpl(
         IntPtr converter,
-        out IntPtr data) =>
-        PdfNativeMethods.wkhtmltopdf_get_output(converter, out data);
+        out IntPtr data)
+    {
+#if NET
+        var rawLength = Api.PdfGetOutput(converter, out var rawData).Value;
+        data = rawData;
+        return ValidateNativeOutputLength(rawLength, data);
+#else
+        var length = Api.PdfGetOutput(converter, out var rawData);
+        data = rawData;
+        return length;
+#endif
+    }
 
-    protected override IntPtr GetLibraryVersionImpl() => PdfNativeMethods.wkhtmltopdf_version();
+    protected override IntPtr GetLibraryVersionImpl() => Api.PdfVersion();
 
     protected override IntPtr GetPhaseDescriptionImpl(
         IntPtr converter,
         int phase) =>
-        PdfNativeMethods.wkhtmltopdf_phase_description(converter, phase);
+        Api.PdfPhaseDescription(converter, phase);
 
     protected override IntPtr GetProgressStringImpl(
         IntPtr converter) =>
-        PdfNativeMethods.wkhtmltopdf_progress_string(converter);
+        Api.PdfProgressString(converter);
 }
+#pragma warning restore S6640
