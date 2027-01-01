@@ -122,10 +122,14 @@ public sealed class ConversionAllocationProbeTest
         Func<CancellationToken, Task<long>> action,
         CancellationToken cancellationToken)
     {
+#if NET
+        ArgumentNullException.ThrowIfNull(action);
+#else
         if (action is null)
         {
             throw new ArgumentNullException(nameof(action));
         }
+#endif
 
         long firstBytes = 0;
         var firstWatch = Stopwatch.StartNew();
@@ -153,6 +157,11 @@ public sealed class ConversionAllocationProbeTest
         var allocatedPerCall = (GetTotalAllocatedBytes() - allocatedBefore) / MeasurementIterations;
         Array.Sort(samples);
         var p95Index = Math.Max(0, (int)Math.Ceiling(samples.Length * 0.95) - 1);
+#if NET
+        var maxMs = samples[^1];
+#else
+        var maxMs = samples[samples.Length - 1];
+#endif
 
         return string.Format(
             CultureInfo.InvariantCulture,
@@ -162,7 +171,7 @@ public sealed class ConversionAllocationProbeTest
             firstWatch.Elapsed.TotalMilliseconds,
             samples.Average(),
             samples[p95Index],
-            samples[samples.Length - 1],
+            maxMs,
             allocatedPerCall,
             totalOutputBytes / MeasurementIterations,
             firstBytes);

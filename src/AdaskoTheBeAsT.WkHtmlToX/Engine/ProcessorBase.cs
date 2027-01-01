@@ -155,10 +155,14 @@ internal abstract class ProcessorBase
         Func<int, Stream> createStreamFunc,
         CancellationToken cancellationToken)
     {
+#if NET
+        ObjectDisposedException.ThrowIf(!_callbackShutdown.TryEnterSubmission(out var submissionScope), this);
+#else
         if (!_callbackShutdown.TryEnterSubmission(out var submissionScope))
         {
             throw new ObjectDisposedException(GetType().Name);
         }
+#endif
 
         using (submissionScope)
         using (var callbackStateLease = NativeCallbackStatePool<ProcessorCallbackState>.RentLease(static state => state.Reset()))

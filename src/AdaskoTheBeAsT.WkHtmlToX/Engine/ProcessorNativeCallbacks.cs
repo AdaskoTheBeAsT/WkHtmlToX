@@ -65,7 +65,7 @@ internal static class ProcessorNativeCallbacks
         ActiveState.Push(state);
 
 #if NET
-#pragma warning disable CC0057 // Native C callback ABI requires the converter parameter.
+#pragma warning disable CC0057, RCS1163 // Native C callback ABI requires the converter parameter.
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void HandleWarningUnmanaged(IntPtr converter, IntPtr messagePointer) =>
         DispatchRawWarning(messagePointer);
@@ -73,7 +73,7 @@ internal static class ProcessorNativeCallbacks
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void HandleErrorUnmanaged(IntPtr converter, IntPtr messagePointer) =>
         DispatchRawError(messagePointer);
-#pragma warning restore CC0057
+#pragma warning restore CC0057, RCS1163
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void HandlePhaseChangedUnmanaged(IntPtr converter) =>
