@@ -43,6 +43,7 @@ jobs:
       tool_version_resharper: ${{ vars.TOOL_VERSION_RESHARPER }}
       tool_version_sonar_scanner: ${{ vars.TOOL_VERSION_SONAR_SCANNER }}
       use_global_json: ${{ vars.USE_GLOBAL_JSON == 'true' }}
+      run_resharper_inspectcode: false
     secrets:
       sonar_token: ${{ secrets.SONAR_TOKEN }}
 
