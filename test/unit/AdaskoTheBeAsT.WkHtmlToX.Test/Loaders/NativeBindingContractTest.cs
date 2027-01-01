@@ -149,7 +149,7 @@ public sealed class NativeBindingContractTest
         exportAttributes.Should().NotBeEmpty();
         foreach (var exportAttribute in exportAttributes)
         {
-            exportAttribute.CallingConvention.Should().BeOneOf(default(CallingConvention), expectedConvention);
+            exportAttribute.CallingConvention.Should().BeOneOf(default, expectedConvention);
         }
 
 #if NET
