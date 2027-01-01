@@ -40,6 +40,7 @@ public sealed class RequestShutdownTest
             repeated.Should().BeSameAs(shutdown);
             shutdown.IsCompleted.Should().BeFalse();
             fixture.Pdf.Verify(m => m.Terminate(), Times.Never);
+            // ReSharper disable once AccessToDisposedClosure
             Func<Task<ConversionResult>> rejected = async () => await engine.ConvertImageAsync(NativeRuntimeTestFixture.ImageDocument(), _ => Stream.Null, TestContext.Current.CancellationToken);
             await rejected.Should().ThrowAsync<ObjectDisposedException>();
             input.Release.TrySetResult(true);
@@ -66,7 +67,9 @@ public sealed class RequestShutdownTest
         using var release = new ManualResetEventSlim();
         fixture.Pdf.Setup(m => m.Convert(It.IsAny<IntPtr>())).Returns(() =>
         {
+            // ReSharper disable once AccessToDisposedClosure
             entered.Set();
+            // ReSharper disable once AccessToDisposedClosure
             release.Wait(TestContext.Current.CancellationToken);
             return true;
         });
@@ -110,6 +113,7 @@ public sealed class RequestShutdownTest
         using var deadline = new CancellationTokenSource();
         await using var engine = fixture.CreateEngine();
 #pragma warning disable IDISP011 // Output stays borrowed until conversion is awaited below.
+        // ReSharper disable once AccessToDisposedClosure
         var conversion = engine.ConvertPdfAsync(NativeRuntimeTestFixture.PdfDocument(), _ => output, TestContext.Current.CancellationToken);
 #pragma warning restore IDISP011
         try
@@ -154,15 +158,15 @@ public sealed class RequestShutdownTest
     {
         var fixture = new NativeRuntimeTestFixture();
         using var input = new RequestTestStream(gateReads: true);
-        await using var worker = new WkHtmlToXWorker(fixture.Factory, new ExecutionWorkerOptions { DisposeTimeout = TimeSpan.Zero });
-        await using var engine = new WkHtmlToXEngine(worker);
-        var document = NativeRuntimeTestFixture.PdfDocument();
-        document.ObjectSettings[0].HtmlContent = null;
-        document.ObjectSettings[0].HtmlContentStream = input;
-        await engine.InitializeAsync(TestContext.Current.CancellationToken);
-        var conversion = engine.ConvertPdfAsync(document, _ => Stream.Null, TestContext.Current.CancellationToken);
+        var worker = new WkHtmlToXWorker(fixture.Factory, new ExecutionWorkerOptions { DisposeTimeout = TimeSpan.Zero });
+        var engine = new WkHtmlToXEngine(worker);
         try
         {
+            var document = NativeRuntimeTestFixture.PdfDocument();
+            document.ObjectSettings[0].HtmlContent = null;
+            document.ObjectSettings[0].HtmlContentStream = input;
+            await engine.InitializeAsync(TestContext.Current.CancellationToken);
+            var conversion = engine.ConvertPdfAsync(document, _ => Stream.Null, TestContext.Current.CancellationToken);
 #pragma warning disable VSTHRD003 // Deterministic input gate.
             await input.Entered.Task;
 #pragma warning restore VSTHRD003
@@ -179,6 +183,10 @@ public sealed class RequestShutdownTest
         finally
         {
             input.Release.TrySetResult(true);
+#pragma warning disable IDISP016 // Ensure cleanup if an assertion fails before explicit disposal completes.
+            await engine.DisposeAsync();
+            await worker.DisposeAsync();
+#pragma warning restore IDISP016
         }
     }
 
@@ -201,14 +209,14 @@ public sealed class RequestShutdownTest
         var fixture = new NativeRuntimeTestFixture();
         using var input = new RequestTestStream(gateReads: true);
         await using var worker = new WkHtmlToXWorker(fixture.Factory, new ExecutionWorkerOptions { DisposeTimeout = TimeSpan.FromMilliseconds(20) });
-        await using var engine = new WkHtmlToXEngine(worker);
-        var document = NativeRuntimeTestFixture.PdfDocument();
-        document.ObjectSettings[0].HtmlContent = null;
-        document.ObjectSettings[0].HtmlContentStream = input;
-        await engine.InitializeAsync(TestContext.Current.CancellationToken);
-        var conversion = engine.ConvertPdfAsync(document, _ => Stream.Null, TestContext.Current.CancellationToken);
+        var engine = new WkHtmlToXEngine(worker);
         try
         {
+            var document = NativeRuntimeTestFixture.PdfDocument();
+            document.ObjectSettings[0].HtmlContent = null;
+            document.ObjectSettings[0].HtmlContentStream = input;
+            await engine.InitializeAsync(TestContext.Current.CancellationToken);
+            var conversion = engine.ConvertPdfAsync(document, _ => Stream.Null, TestContext.Current.CancellationToken);
 #pragma warning disable VSTHRD003 // Deterministic input gate.
             await input.Entered.Task;
 #pragma warning restore VSTHRD003
@@ -224,6 +232,9 @@ public sealed class RequestShutdownTest
         finally
         {
             input.Release.TrySetResult(true);
+#pragma warning disable IDISP016 // Ensure cleanup if an assertion fails before explicit disposal completes.
+            await engine.DisposeAsync();
+#pragma warning restore IDISP016
         }
     }
 
@@ -242,8 +253,10 @@ public sealed class RequestShutdownTest
 #pragma warning disable VSTHRD003 // Explicit input gate.
             await input.Entered.Task;
 #pragma warning restore VSTHRD003
+            // ReSharper disable once AccessToDisposedClosure
             Func<Task> stopping = async () => await engine.ShutdownAsync(new CancellationToken(canceled: true));
             await stopping.Should().ThrowAsync<OperationCanceledException>();
+            // ReSharper disable once AccessToDisposedClosure
             Func<Task<ConversionResult>> rejected = async () => await engine.ConvertImageAsync(
                 NativeRuntimeTestFixture.ImageDocument(), _ => Stream.Null, TestContext.Current.CancellationToken);
             await rejected.Should().ThrowAsync<ObjectDisposedException>();

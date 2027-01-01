@@ -90,6 +90,7 @@ public sealed class ImageConverterStepDefinitions
 #pragma warning disable IDISP011 // The engine borrows the destination until the awaited task completes.
             await converter.ConvertAsync(
                     document,
+                    // ReSharper disable once AccessToDisposedClosure
                     _ => stream,
                     CancellationToken.None)
                 .ConfigureAwait(false);

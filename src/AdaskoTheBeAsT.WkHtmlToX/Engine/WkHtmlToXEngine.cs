@@ -152,9 +152,9 @@ public sealed partial class WkHtmlToXEngine
             return;
         }
 
-        if (task.IsFaulted)
+        if (task.Exception is { } exception)
         {
-            item.TaskCompletionSource.TrySetException(task.Exception.InnerExceptions);
+            item.TaskCompletionSource.TrySetException(exception.InnerExceptions);
             return;
         }
 

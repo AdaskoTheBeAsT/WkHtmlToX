@@ -91,7 +91,9 @@ internal sealed class PdfProcessor
             foreach (var obj in document.ObjectSettings)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (obj == null)
+
+                // ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+                if (obj is null)
                 {
                     continue;
                 }

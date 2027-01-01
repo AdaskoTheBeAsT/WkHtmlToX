@@ -1,17 +1,19 @@
+#if NET
 using System;
+#endif
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 
 namespace AdaskoTheBeAsT.WkHtmlToX.Test.Engine;
 
-internal sealed class RequestTestStream(bool gateReads = false, bool gateWrites = false) : MemoryStream(new byte[4])
+internal sealed class RequestTestStream(bool gateReads = false, bool gateWrites = false, bool failRead = false) : MemoryStream(new byte[4])
 {
     internal TaskCompletionSource<bool> Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal TaskCompletionSource<bool> Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    internal bool FailRead { get; set; }
+    internal bool FailRead { get; } = failRead;
 
 #if NET
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)

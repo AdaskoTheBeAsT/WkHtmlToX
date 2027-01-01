@@ -123,7 +123,9 @@ public sealed class NativeLifecycleTest
             PdfDocument(),
             _ =>
             {
+                // ReSharper disable once AccessToDisposedClosure
                 entered.Set();
+                // ReSharper disable once AccessToDisposedClosure
                 release.Wait(TestContext.Current.CancellationToken);
                 return Stream.Null;
             },

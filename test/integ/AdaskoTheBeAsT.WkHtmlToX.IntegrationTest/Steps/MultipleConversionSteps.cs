@@ -8,7 +8,9 @@ using AdaskoTheBeAsT.WkHtmlToX.Settings;
 using AwesomeAssertions;
 using Microsoft.IO;
 using Reqnroll;
+#if NET
 using Xunit;
+#endif
 
 namespace AdaskoTheBeAsT.WkHtmlToX.IntegrationTest.Steps;
 

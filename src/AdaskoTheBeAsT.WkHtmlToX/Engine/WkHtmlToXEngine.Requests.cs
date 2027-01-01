@@ -35,7 +35,7 @@ public sealed partial class WkHtmlToXEngine
 #pragma warning disable IDISP001 // The destination is borrowed; ownership stays with the caller.
             var stream = destination.Invoke(output.Length);
 #pragma warning restore IDISP001
-            if (stream?.CanWrite != true)
+            if (stream is not { CanWrite: true })
             {
                 throw new ArgumentException("The destination factory must return a writable stream.");
             }

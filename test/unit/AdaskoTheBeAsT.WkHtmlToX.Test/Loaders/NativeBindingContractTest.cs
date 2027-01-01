@@ -136,11 +136,15 @@ public sealed class NativeBindingContractTest
 
     private static void AssertGeneratedCallingConvention(Type apiType, CallingConvention expectedConvention)
     {
-        var exportAttributes = apiType
-            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
-            .Select(method => method.GetCustomAttribute<NativeExportAttribute>())
-            .OfType<NativeExportAttribute>()
-            .ToArray();
+        var methods = apiType.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        var exportAttributes = new List<NativeExportAttribute>(methods.Length);
+        foreach (var method in methods)
+        {
+            if (method.GetCustomAttribute<NativeExportAttribute>() is { } exportAttribute)
+            {
+                exportAttributes.Add(exportAttribute);
+            }
+        }
 
         exportAttributes.Should().NotBeEmpty();
         foreach (var exportAttribute in exportAttributes)
@@ -158,7 +162,7 @@ public sealed class NativeBindingContractTest
             .Where(field => field.FieldType.IsUnmanagedFunctionPointer)
             .ToArray();
 
-        pointerFields.Should().HaveCount(exportAttributes.Length);
+        pointerFields.Should().HaveCount(exportAttributes.Count);
         foreach (var field in pointerFields)
         {
             field.GetModifiedFieldType()
@@ -172,7 +176,7 @@ public sealed class NativeBindingContractTest
             .Where(field => field.Name.StartsWith("__fp_", StringComparison.Ordinal))
             .ToArray();
 
-        pointerFields.Should().HaveCount(exportAttributes.Length);
+        pointerFields.Should().HaveCount(exportAttributes.Count);
 #endif
     }
 }

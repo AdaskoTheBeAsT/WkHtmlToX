@@ -61,6 +61,7 @@ public sealed class RequestBudgetTest
         await using var engine = fixture.CreateEngine(requestOptions: options);
         options.MaxBufferedInputBytes = 100;
 #pragma warning disable IDISP011 // Output stays borrowed until first is awaited below.
+        // ReSharper disable once AccessToDisposedClosure
         var first = engine.ConvertPdfAsync(document, _ => output, TestContext.Current.CancellationToken);
 #pragma warning restore IDISP011
         try
@@ -91,7 +92,7 @@ public sealed class RequestBudgetTest
     public async Task InputFailureOrCancellationShouldReleaseReservationAsync(bool cancel)
     {
         var fixture = new NativeRuntimeTestFixture();
-        using var input = new RequestTestStream(gateReads: true) { FailRead = !cancel };
+        using var input = new RequestTestStream(gateReads: true, failRead: !cancel);
         using var cancellation = new CancellationTokenSource();
         var document = NativeRuntimeTestFixture.PdfDocument();
         document.ObjectSettings[0].HtmlContent = null;
@@ -213,7 +214,7 @@ public sealed class RequestBudgetTest
         RequestOwnershipTest.SetOutput(fixture, 4);
         var failSetting = string.Equals(failure, "native-setting", StringComparison.Ordinal);
         fixture.Pdf.Setup(m => m.SetGlobalSetting(It.IsAny<IntPtr>(), "documentTitle", It.IsAny<string?>()))
-            .Returns(() => failSetting ? 0 : 1);
+            .Returns(failSetting ? 0 : 1);
         var document = NativeRuntimeTestFixture.PdfDocument();
         document.ObjectSettings[0].HtmlContent = "test";
         document.GlobalSettings.DocumentTitle = "test";
@@ -223,7 +224,8 @@ public sealed class RequestBudgetTest
             _ => throw new IOException("Test delivery failure."),
             TestContext.Current.CancellationToken);
         result.FailureKind.Should().Be(failSetting ? ConversionFailureKind.InvalidInput : ConversionFailureKind.OutputWriteError);
-        failSetting = false;
+        fixture.Pdf.Setup(m => m.SetGlobalSetting(It.IsAny<IntPtr>(), "documentTitle", It.IsAny<string?>()))
+            .Returns(1);
         (await engine.ConvertPdfAsync(document, _ => Stream.Null, TestContext.Current.CancellationToken)).Success.Should().BeTrue();
     }
 }
