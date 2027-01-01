@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using AdaskoTheBeAsT.Interop.Execution;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
 using AdaskoTheBeAsT.WkHtmlToX.Exceptions;
 using AdaskoTheBeAsT.WkHtmlToX.Modules;
@@ -41,8 +42,10 @@ internal sealed class WkHtmlToXSessionFactory
         _libraryLoaderFactory = libraryLoaderFactory ?? throw new ArgumentNullException(nameof(libraryLoaderFactory));
         _pdfProcessorFactory = pdfProcessorFactory ?? throw new ArgumentNullException(nameof(pdfProcessorFactory));
         _imageProcessorFactory = imageProcessorFactory ?? throw new ArgumentNullException(nameof(imageProcessorFactory));
-        _ownership = ownership ?? NativeRuntimeOwnership.Shared;
+        _ownership = ownership ?? SharedOwnership;
     }
+
+    internal static NativeRuntimeOwnership SharedOwnership { get; } = new(nameof(WkHtmlToX));
 
     internal bool IsCurrentThread => ReferenceEquals(Volatile.Read(ref _thread), Thread.CurrentThread);
 
@@ -83,24 +86,23 @@ internal sealed class WkHtmlToXSessionFactory
             var failures = new List<Exception>();
             if (pdfInitialized)
             {
-                NativeCleanup.Attempt(() => Terminate(pdfProcessor!.PdfModule), failures);
+                NativeCleanup.Attempt(() => Terminate(pdfProcessor!, pdfProcessor!.PdfModule), failures);
             }
 
             NativeCleanup.Attempt(loader.Dispose, failures);
             if (failures.Count > 0)
             {
-                _ownership.Poison();
-                failures.Insert(0, exception);
-                throw new AggregateException("Native initialization and rollback failed.", failures);
+                _ownership.Poison(exception);
             }
 
+            NativeCleanup.ThrowIfFailed(failures, exception, "Native initialization and rollback failed.");
             throw;
         }
     }
 
     public void DisposeSession(WkHtmlToXSession session)
     {
-#if NET8_0_OR_GREATER
+#if NET
         ArgumentNullException.ThrowIfNull(session);
 #else
         if (session is null)
@@ -115,14 +117,17 @@ internal sealed class WkHtmlToXSessionFactory
 
         _session = null;
         var failures = new List<Exception>();
-        NativeCleanup.Attempt(() => Terminate(session.ImageProcessor.ImageModule), failures);
-        NativeCleanup.Attempt(() => Terminate(session.PdfProcessor.PdfModule), failures);
+        NativeCleanup.Attempt(() => Terminate(session.ImageProcessor, session.ImageProcessor.ImageModule), failures);
+        NativeCleanup.Attempt(() => Terminate(session.PdfProcessor, session.PdfProcessor.PdfModule), failures);
         NativeCleanup.Attempt(session.Loader.Dispose, failures);
         if (failures.Count > 0)
         {
-            _ownership.Poison();
-            throw new AggregateException("Native teardown failed. The process cannot safely initialize another native runtime.", failures);
+            _ownership.Poison(failures[0]);
         }
+
+        NativeCleanup.ThrowIfFailed(
+            failures,
+            message: "Native teardown failed. The process cannot safely initialize another native runtime.");
     }
 
     internal void ReserveOwnership() => _ownership.Acquire(this);
@@ -139,11 +144,25 @@ internal sealed class WkHtmlToXSessionFactory
     // Called only after the worker's actual exit, never between recycled sessions.
     internal void ReleaseOwnership() => _ownership.Release(this);
 
-    private static void Terminate(IWkHtmlToXModule module)
+    private static void Terminate(object processor, IWkHtmlToXModule module)
     {
-        if (module.Terminate() != 1)
+        if (processor is IProcessorCallbackLifecycle lifecycle)
         {
-            throw new InvalidOperationException("A native module rejected termination.");
+            lifecycle.QuiesceCallbacks(() => TerminateModule(module));
+            return;
+        }
+
+        TerminateModule(module);
+    }
+
+    private static void TerminateModule(IWkHtmlToXModule module)
+    {
+        using (NativeExecutionGuard.EnterFrame())
+        {
+            if (module.Terminate() != 1)
+            {
+                throw new InvalidOperationException("A native module rejected termination.");
+            }
         }
     }
 
@@ -151,12 +170,15 @@ internal sealed class WkHtmlToXSessionFactory
     {
         try
         {
-            return module.Initialize(0);
+            using (NativeExecutionGuard.EnterFrame())
+            {
+                return module.Initialize(0);
+            }
         }
-        catch
+        catch (Exception exception)
         {
             // A thrown native initialization call may have changed process-global state.
-            _ownership.Poison();
+            _ownership.Poison(exception);
             throw;
         }
     }

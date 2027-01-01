@@ -8,7 +8,9 @@ using AdaskoTheBeAsT.WkHtmlToX.Settings;
 using AwesomeAssertions;
 using Microsoft.IO;
 using Reqnroll;
+#if NET
 using Xunit;
+#endif
 
 namespace AdaskoTheBeAsT.WkHtmlToX.IntegrationTest.Steps;
 
@@ -32,7 +34,7 @@ public sealed class MultipleConversionSteps
 
     public static CancellationToken GetCancellationToken()
     {
-#if NET8_0_OR_GREATER
+#if NET
         return TestContext.Current.CancellationToken;
 #else
         return CancellationToken.None;
@@ -138,7 +140,7 @@ public sealed class MultipleConversionSteps
                 .ConfigureAwait(false);
 #pragma warning restore S8969 // Null-forgiving operators should not be redundant
             stream!.Position = 0;
-#if NET8_0_OR_GREATER
+#if NET
             await stream.CopyToAsync(ms, TestContext.Current.CancellationToken).ConfigureAwait(false);
 #else
             await stream.CopyToAsync(ms).ConfigureAwait(false);
@@ -147,7 +149,7 @@ public sealed class MultipleConversionSteps
         }
         finally
         {
-#if NET8_0_OR_GREATER
+#if NET
             if (stream != null)
             {
                 await stream.DisposeAsync().ConfigureAwait(false);

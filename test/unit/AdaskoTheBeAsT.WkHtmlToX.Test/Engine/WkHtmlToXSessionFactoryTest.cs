@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
 using AdaskoTheBeAsT.WkHtmlToX.Engine;
 using AdaskoTheBeAsT.WkHtmlToX.Exceptions;
@@ -12,9 +13,7 @@ namespace AdaskoTheBeAsT.WkHtmlToX.Test.Engine;
 
 public sealed class WkHtmlToXSessionFactoryTest
 {
-    private readonly WkHtmlToXConfiguration _configuration;
     private readonly Mock<ILibraryLoader> _libraryLoaderMock;
-    private readonly Mock<ILibraryLoaderFactory> _libraryLoaderFactoryMock;
     private readonly Mock<IPdfProcessor> _pdfProcessorMock;
     private readonly Mock<IImageProcessor> _imageProcessorMock;
     private readonly Mock<IWkHtmlToPdfModule> _pdfModuleMock;
@@ -23,12 +22,12 @@ public sealed class WkHtmlToXSessionFactoryTest
 
     public WkHtmlToXSessionFactoryTest()
     {
-        _configuration = new WkHtmlToXConfiguration((int)Environment.OSVersion.Platform, runtimeIdentifier: null);
+        var configuration = new WkHtmlToXConfiguration((int)Environment.OSVersion.Platform, runtimeIdentifier: null);
 
         _libraryLoaderMock = new Mock<ILibraryLoader>(MockBehavior.Strict);
         _libraryLoaderMock.Setup(l => l.Dispose());
-        _libraryLoaderFactoryMock = new Mock<ILibraryLoaderFactory>(MockBehavior.Strict);
-        _libraryLoaderFactoryMock
+        var libraryLoaderFactoryMock = new Mock<ILibraryLoaderFactory>(MockBehavior.Strict);
+        libraryLoaderFactoryMock
             .Setup(l => l.Create(It.IsAny<WkHtmlToXConfiguration>()))
             .Returns(_libraryLoaderMock.Object);
 
@@ -41,8 +40,8 @@ public sealed class WkHtmlToXSessionFactoryTest
         _imageProcessorMock.SetupGet(p => p.ImageModule).Returns(_imageModuleMock.Object);
 
         _sut = new WkHtmlToXSessionFactory(
-            _configuration,
-            _libraryLoaderFactoryMock.Object,
+            configuration,
+            libraryLoaderFactoryMock.Object,
             () => _pdfProcessorMock.Object,
             () => _imageProcessorMock.Object,
             new NativeRuntimeOwnership());

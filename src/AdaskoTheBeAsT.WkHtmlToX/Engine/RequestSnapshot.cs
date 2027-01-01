@@ -13,9 +13,13 @@ namespace AdaskoTheBeAsT.WkHtmlToX.Engine;
 
 internal static class RequestSnapshot
 {
-    internal static HtmlToPdfDocument Create(IHtmlToPdfDocument document, int maxInputBytes, Action<long> reserveInput)
+    internal static HtmlToPdfDocument Create(IHtmlToPdfDocument? document, int maxInputBytes, Action<long> reserveInput)
     {
-        if (document?.GlobalSettings?.Margins is null || document.ObjectSettings is null || document.ObjectSettings.Count == 0)
+        if (document is null
+            || document.GlobalSettings is null
+            || document.GlobalSettings.Margins is null
+            || document.ObjectSettings is null
+            || document.ObjectSettings.Count == 0)
         {
             throw new ArgumentException("A PDF request requires global settings and at least one object.", nameof(document));
         }
@@ -46,9 +50,9 @@ internal static class RequestSnapshot
         return snapshot;
     }
 
-    internal static HtmlToImageDocument Create(IHtmlToImageDocument document)
+    internal static HtmlToImageDocument Create(IHtmlToImageDocument? document)
     {
-        if (document?.ImageSettings is null || string.IsNullOrWhiteSpace(document.ImageSettings.In))
+        if (document is null || document.ImageSettings is null || string.IsNullOrWhiteSpace(document.ImageSettings.In))
         {
             throw new ArgumentException("An image request requires an input URL or file path.", nameof(document));
         }
@@ -96,7 +100,7 @@ internal static class RequestSnapshot
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 checkPending.Invoke();
-#if NET8_0_OR_GREATER
+#if NET
                 var read = await stream.ReadAsync(buffer.AsMemory(offset, length - offset), cancellationToken).ConfigureAwait(false);
 #else
                 var read = await stream.ReadAsync(buffer, offset, length - offset, cancellationToken).ConfigureAwait(false);
@@ -157,9 +161,9 @@ internal static class RequestSnapshot
             throw new ArgumentException("Standard input is not supported.");
         }
 
-        if (!string.IsNullOrEmpty(item.HtmlContent))
+        if (item.HtmlContent is { Length: > 0 } htmlContent)
         {
-            return (item.Encoding ?? Encoding.UTF8).GetByteCount(item.HtmlContent);
+            return (item.Encoding ?? Encoding.UTF8).GetByteCount(htmlContent);
         }
 
         if (item.HtmlContentByteArray is not null)

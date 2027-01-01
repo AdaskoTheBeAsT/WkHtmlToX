@@ -1,4 +1,5 @@
 using System;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Exceptions;
 
 namespace AdaskoTheBeAsT.WkHtmlToX.Loaders;
@@ -28,6 +29,9 @@ internal sealed class LibraryLoaderLinux
 
         return identifier;
     }
+
+    protected override string GetFallbackRuntimeIdentifier() =>
+        NativeLibraryPathResolver.GetFallbackRuntimeIdentifier();
 
     private string GetLinuxVersion() => _runtimeIdentifier switch
     {

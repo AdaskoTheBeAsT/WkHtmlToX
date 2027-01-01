@@ -1,6 +1,6 @@
+using System;
 using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
-using System.IO;
 using AdaskoTheBeAsT.WkHtmlToX.Exceptions;
 
 namespace AdaskoTheBeAsT.WkHtmlToX.Loaders;
@@ -14,32 +14,21 @@ internal abstract class LibraryLoaderPosix
         _ = GetProcessorArchitecture();
         var libraryName = GetLibraryName();
         var runtimeIdentifier = ExplicitPath is null ? GetRuntimeIdentifier() : string.Empty;
-        var paths = GetPaths(runtimeIdentifier, libraryName);
+        var fallbackRuntimeIdentifier = ExplicitPath is null ? GetFallbackRuntimeIdentifier() : string.Empty;
+        var path = ResolveLibraryPath(runtimeIdentifier, fallbackRuntimeIdentifier, libraryName);
 
-        foreach (var path in paths)
+        try
         {
-            if (string.IsNullOrEmpty(path))
-            {
-                continue;
-            }
-
-            if (!File.Exists(path))
-            {
-                continue;
-            }
-
-            try
-            {
-                NativeLibraryBinding.Load(path);
-                return;
-            }
-            catch (Win32Exception ex)
-            {
-                throw new DllNotLoadedException($"dlopen failed: {path} : {ex.Message}", ex);
-            }
+            _ = NativeLibraryBinding.Load(path, isWindows: false);
         }
-
-        throw new DllNotLoadedException();
+        catch (Win32Exception ex)
+        {
+            throw new DllNotLoadedException($"dlopen failed: {path} : {ex.Message}", ex);
+        }
+        catch (DllNotFoundException ex)
+        {
+            throw new DllNotLoadedException($"dlopen failed: {path} : {ex.Message}", ex);
+        }
     }
 
     public override void Release()
@@ -58,4 +47,6 @@ internal abstract class LibraryLoaderPosix
     protected abstract string GetLibraryName();
 
     protected abstract string GetRuntimeIdentifier();
+
+    protected virtual string GetFallbackRuntimeIdentifier() => GetRuntimeIdentifier();
 }

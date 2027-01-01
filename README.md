@@ -8,11 +8,33 @@ WkHtmlToX runs the native renderer on one dedicated thread.
 
 [📦 Install](#installation) · [💻 Render your first PDF](#console-example) ·
 [🔌 Use with a .NET host](#generic-host) · [🐳 Deploy a native renderer](#native-deployment-and-supported-targets) ·
-[⬆️ Upgrade](#migration-to-1400)
+[⬆️ Upgrade](#migration-to-1500)
 
 ## Release highlights
 
-### 🚀 What's new in 14.0.0
+### 🚀 What's new in 15.0.0
+
+- 🔧 **Interop 6.0 major update:** `AdaskoTheBeAsT.Interop.Execution` (and its
+  DI/Hosting packages) and `AdaskoTheBeAsT.Interop.Unmanaged` move to the 6.x
+  series (`[6.0.0,7.0.0)`), with `Microsoft.Extensions` abstractions updated to
+  `[10.0.16,11.0.0)` on .NET 10 and `[11.0.1,12.0.0)` on .NET 11 and .NET Framework.
+- ⚡ **Source-generated native API bindings:** Hand-written `[DllImport]`
+  declarations and runtime `DllImportResolver` hooks are replaced by
+  source-generated, instance-bound `UnmanagedLibrary` bindings via
+  `AdaskoTheBeAsT.Interop.Unmanaged.Generators`, pinned for the process lifetime.
+- 🪟 **Explicit platform calling conventions:** Windows uses `StdCall` bindings
+  (with decorated `wkhtmltoimage_destroy_global_settings@4` /
+  `_wkhtmltoimage_destroy_global_settings@4` fallbacks for Windows x86 MinGW and
+  MSVC builds) and POSIX uses `Cdecl` bindings.
+- ♻️ **Lower-allocation callbacks and shared pipeline primitives:** Reverse
+  callbacks remain `Cdecl` and use `[UnmanagedCallersOnly]` function pointers on
+  .NET 10+ (and process-lifetime pinned delegates on .NET Framework). Engine
+  shutdown, admission/budget leases, path resolution, and UTF-8 marshaling now
+  delegate to shared Interop 6.x primitives.
+
+See the [15.0.0 upgrade checklist](#migration-to-1500) and the [changelog](CHANGELOG.md).
+
+### 📦 14.0.0
 
 - ✨ **New target:** .NET 11 joins .NET 10 and .NET Framework 4.7.2, 4.8, and 4.8.1.
 - ⚠️ **Breaking change:** .NET 8 and .NET 9 package assets are gone. Retarget to
@@ -21,11 +43,11 @@ WkHtmlToX runs the native renderer on one dedicated thread.
   [Windows Nano Server x64](#windows-nano-server-sample) or
   [Ubuntu Linux x64](#linux-container-sample). Both render in process and expose
   `/health` and `/pdf`.
-- 🔧 **Interop update:** Interop.Execution moves to 3.1 or later in the 3.x
-  series, and Interop.Unmanaged to 5.1 or later in the 5.x series. Advanced worker
-  startup hooks now reject calls back into the engine instead of risking a startup hang.
+- 🔧 **Interop update:** Interop.Execution moved to 3.1+ and Interop.Unmanaged
+  to 5.1+. Advanced worker startup hooks reject calls back into the engine
+  instead of risking a startup hang.
 
-See the [14.0.0 upgrade checklist](#migration-to-1400) and the [changelog](CHANGELOG.md).
+Upgrading from 13.x or earlier? Also read the [14.0.0 upgrade checklist](#migration-to-1400).
 
 ### 🛡️ 13.0.0: Safer in-process rendering
 
@@ -359,10 +381,10 @@ restrictions. They are not implemented by this in-process package.
 ## Native deployment and supported targets
 
 Managed targets: `net472`, `net48`, `net481`, `net10.0`, and `net11.0`.
-Version 14.0.0 drops .NET 8 and .NET 9. Applications on those runtimes must
+Version 14.0.0 dropped .NET 8 and .NET 9. Applications on those runtimes must
 upgrade to .NET 10 or later to use this release. There is no `netstandard2.0`
-or `net462` asset. All targets require at least Interop.Execution 3.1 and
-Interop.Unmanaged 5.1. See the [upgrade checklist](#migration-to-1400) for exact ranges.
+or `net462` asset. All targets require at least Interop.Execution 6.0 and
+Interop.Unmanaged 6.0. See the [upgrade checklist](#migration-to-1500) for exact ranges.
 
 | Native environment             | Status                                                                                   |
 | ------------------------------ | ---------------------------------------------------------------------------------------- |
@@ -385,11 +407,11 @@ with the process architecture. Without it, loaders look under
 directory. They do not search the current working directory or `/usr/lib`.
 Missing explicit paths do not fall back silently.
 
-On .NET 10+, the assembly's DllImport resolver routes all wkhtmltox imports to the
-selected handle. On .NET Framework, Windows preloading requires `wkhtmltox.dll`
-and rejects a module already loaded outside this wrapper. The selected library
-remains loaded for the process lifetime; changing the path requires a restart.
-Session initialization/termination and recycling remain thread-owned.
+Across both .NET 10+ and .NET Framework, the loader binds native exports directly
+against the selected `UnmanagedLibrary` handle using source-generated function
+pointers (`StdCall` on Windows, `Cdecl` on POSIX), pinned for the process
+lifetime. Changing the native library path requires a process restart. Session
+initialization/termination and recycling remain thread-owned.
 
 For single-file deployment, keep the native binary and its dependencies beside
 the application or supply `NativeLibraryPath`; automatic extraction paths are
@@ -462,16 +484,37 @@ On Windows with Docker Desktop, switch to Linux containers or add
 `--context desktop-linux` after `docker`, and use `curl.exe` in PowerShell.
 `/health` and `/pdf` behave the same as on Windows.
 
+## Migration to 15.0.0
+
+1. 📦 **Upgrade the managed packages together.** Keep the core, DI, and Hosting
+   packages you use on 15.0.0.
+2. 🔧 **Update direct dependency pins.** `AdaskoTheBeAsT.Interop.Execution`
+   (and its DI/Hosting packages) and `AdaskoTheBeAsT.Interop.Unmanaged` require
+   `[6.0.0,7.0.0)`. If you pin `Microsoft.Extensions` DI or Hosting
+   abstractions, use `[10.0.16,11.0.0)` on .NET 10 and `[11.0.1,12.0.0)` on
+   .NET 11 or .NET Framework.
+3. 🧩 **Expect eager native export binding.** All required `wkhtmltox` exports
+   are resolved from the loaded library handle during native library loading
+   rather than lazily on first P/Invoke call. Missing or incompatible binaries
+   fail immediately at load time.
+
+If you are upgrading from 13.x or earlier, also apply the 14.0.0 and 13.0.0
+changes below.
+
 ## Migration to 14.0.0
+
+These steps describe the changes introduced in 14.0.0. When upgrading directly
+to 15.0.0, use the dependency ranges in [Migration to 15.0.0](#migration-to-1500)
+instead of step 3.
 
 1. 📦 **Upgrade the managed packages together.** Keep the core, DI, and Hosting
    packages you use on the same version.
 2. 🎯 **Check your target framework.** Retarget .NET 8 and .NET 9 applications to
    .NET 10 or later. The .NET Framework 4.7.2, 4.8, and 4.8.1 assets remain available.
-3. 🔧 **Update direct dependency pins.** Interop.Execution and its integration packages
-   require `[3.1.0,4.0.0)`; Interop.Unmanaged requires `[5.1.0,6.0.0)`.
-   If you pin Microsoft.Extensions DI or Hosting abstractions, use
-   `[10.0.15,11.0.0)` on .NET 10 and `[11.0.0,12.0.0)` on .NET 11 or .NET Framework.
+3. 🔧 **Update direct dependency pins.** Interop.Execution (and its DI/Hosting
+   packages) required `[3.1.0,4.0.0)`; Interop.Unmanaged required `[5.1.0,6.0.0)`.
+   Microsoft.Extensions DI or Hosting abstractions required `[10.0.15,11.0.0)`
+   on .NET 10 and `[11.0.0,12.0.0)` on .NET 11 or .NET Framework.
 4. 🧵 **Review advanced worker startup hooks.** Do not call back into the engine
    to initialize it, convert documents, or start shutdown. The engine rejects
    these calls instead of blocking startup.
@@ -481,7 +524,7 @@ If you are upgrading from 12.x or earlier, also apply the 13.0.0 changes below.
 ## Migration to 13.0.0
 
 These steps describe the changes introduced in 13.0.0. When upgrading directly
-to 14.0.0, use the targets and dependency ranges above instead of step 1.
+to 15.0.0, use the targets and dependency ranges above instead of step 1.
 
 1. **Use supported TFMs and dependencies.** Retarget older applications to at
    least .NET Framework 4.7.2 or .NET 8. Interop.Execution dependencies are

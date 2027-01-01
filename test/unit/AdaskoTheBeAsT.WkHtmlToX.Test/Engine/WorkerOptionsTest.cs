@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using AdaskoTheBeAsT.Interop.Execution;
@@ -132,6 +133,7 @@ public sealed class WorkerOptionsTest
             (_, _) =>
             {
                 fixture.Factory.IsCurrentThread.Should().BeTrue();
+                // ReSharper disable once AccessToDisposedClosure
                 Func<Task> reenter = () => worker.ExecuteValueAsync(static (_, _) => { }, cancellationToken: token).AsTask();
                 reentryAssertion = reenter.Should().ThrowAsync<InvalidOperationException>();
             },
@@ -152,11 +154,11 @@ public sealed class WorkerOptionsTest
     {
         var fixture = new NativeRuntimeTestFixture();
         var token = TestContext.Current.CancellationToken;
-        WkHtmlToXEngine engine = null!;
+        var engineBox = new StrongBox<WkHtmlToXEngine?>();
         var checkedHooks = 0;
         Action checkReentry = () =>
         {
-            Action reenter = () => _ = engine.InitializeAsync(token);
+            Action reenter = () => _ = engineBox.Value!.InitializeAsync(token);
             reenter.Should().Throw<InvalidOperationException>();
             checkedHooks++;
         };
@@ -172,8 +174,8 @@ public sealed class WorkerOptionsTest
         };
 
         await using var worker = new WkHtmlToXWorker(fixture.Factory, options);
-        engine = new WkHtmlToXEngine(worker, ownsWorker: true);
-        await using var engineScope = engine;
+        await using var engine = new WkHtmlToXEngine(worker, ownsWorker: true);
+        engineBox.Value = engine;
         await engine.InitializeAsync(token);
         checkedHooks.Should().Be(3);
         engine.IsFaulted.Should().BeFalse();
@@ -189,7 +191,7 @@ public sealed class WorkerOptionsTest
         };
         await using var engine = new WkHtmlToXEngine(configuration);
         configuration.WorkerOptions.ShutdownMode = WkHtmlToXShutdownMode.Drain;
-#if NET8_0_OR_GREATER
+#if NET
         await using var input = new RequestTestStream(gateReads: true);
 #else
         using var input = new RequestTestStream(gateReads: true);

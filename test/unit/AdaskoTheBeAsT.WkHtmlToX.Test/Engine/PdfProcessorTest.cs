@@ -619,7 +619,7 @@ public partial class PdfProcessorTest
             received.Should().NotBeNull();
             received.Should().NotBeSameAs(htmlContentByteArray);
             received.Should().HaveCount(htmlContentByteArray.Length + 1);
-#if NETCOREAPP3_0_OR_GREATER
+#if NET
             received[^1].Should().Be(byte.MinValue);
 #else
             received[received.Length - 1].Should().Be(byte.MinValue);
@@ -714,10 +714,7 @@ public partial class PdfProcessorTest
         Array.Copy(prefix, 0, buffer, 0, prefix.Length);
         Array.Copy(html, 0, buffer, prefix.Length, html.Length);
 
-        using var stream = new ChunkedMemoryStream(buffer, chunkSize: 3)
-        {
-            Position = prefix.Length,
-        };
+        using var stream = new ChunkedMemoryStream(buffer, chunkSize: 3, initialPosition: prefix.Length);
         byte[]? received = null;
         _module.Setup(
                 m =>
@@ -996,10 +993,12 @@ public partial class PdfProcessorTest
 
         public ChunkedMemoryStream(
             byte[] buffer,
-            int chunkSize)
+            int chunkSize,
+            int initialPosition = 0)
             : base(buffer)
         {
             _chunkSize = chunkSize > 0 ? chunkSize : 1;
+            Position = initialPosition;
         }
 
         public override int Read(

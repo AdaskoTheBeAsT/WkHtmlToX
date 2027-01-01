@@ -2,9 +2,11 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using AdaskoTheBeAsT.Interop.Execution;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
 using AdaskoTheBeAsT.WkHtmlToX.Engine;
 using AdaskoTheBeAsT.WkHtmlToX.Utils;
@@ -64,11 +66,13 @@ public sealed class AdapterCorrectnessTest
         using var release = new ManualResetEventSlim();
         fixture.Pdf.Setup(m => m.Convert(It.IsAny<IntPtr>())).Returns(() =>
         {
+            // ReSharper disable once AccessToDisposedClosure
             entered.Set();
+            // ReSharper disable once AccessToDisposedClosure
             release.Wait(TestContext.Current.CancellationToken);
             return true;
         });
-        await using var engine = fixture.CreateEngine(new ExecutionWorkerOptions { DisposeTimeout = TimeSpan.Zero });
+        var engine = fixture.CreateEngine(new ExecutionWorkerOptions { DisposeTimeout = TimeSpan.Zero });
         var conversion = engine.ConvertPdfAsync(NativeRuntimeTestFixture.PdfDocument(), _ => Stream.Null, TestContext.Current.CancellationToken);
         try
         {
@@ -93,6 +97,9 @@ public sealed class AdapterCorrectnessTest
         finally
         {
             release.Set();
+#pragma warning disable IDISP016 // Ensure cleanup if an assertion fails before explicit disposal completes.
+            await engine.DisposeAsync();
+#pragma warning restore IDISP016
         }
 
         await using var replacement = competitor.CreateEngine();
@@ -153,10 +160,13 @@ public sealed class AdapterCorrectnessTest
             fixture.Image.Setup(m => m.Terminate()).Returns(0);
         }
 
-        await using var engine = fixture.CreateEngine();
-        await engine.InitializeAsync(TestContext.Current.CancellationToken);
+        var engine = fixture.CreateEngine();
+        await using (engine)
+        {
+            await engine.InitializeAsync(TestContext.Current.CancellationToken);
+        }
+
 #pragma warning disable IDISP016 // Terminal health remains observable after teardown.
-        await engine.DisposeAsync();
         engine.IsFaulted.Should().BeTrue();
         engine.Fault.Should().BeOfType<AggregateException>();
 #pragma warning restore IDISP016
@@ -296,19 +306,18 @@ public sealed class AdapterCorrectnessTest
     [Fact]
     public async Task CallbackReentrancyShouldFailWithoutDeadlockingAsync()
     {
-        WkHtmlToXEngine? engine = null;
+        var engineBox = new StrongBox<WkHtmlToXEngine?>();
         var configuration = new WkHtmlToXConfiguration(platformId: 0, runtimeIdentifier: null)
         {
-            WarningAction = _ => engine!.Initialize(),
+            WarningAction = _ => engineBox.Value!.Initialize(),
         };
         var fixture = new NativeRuntimeTestFixture(configuration);
         InvokeCallbackDuringConversion(fixture.Pdf, "warning");
-        await using (engine = fixture.CreateEngine())
-        {
-            var result = await ConvertAsync(engine, image: false);
-            result.FailureKind.Should().Be(ConversionFailureKind.CallbackError);
-            result.CallbackException.Should().BeOfType<InvalidOperationException>();
-        }
+        await using var engine = fixture.CreateEngine();
+        engineBox.Value = engine;
+        var result = await ConvertAsync(engine, image: false);
+        result.FailureKind.Should().Be(ConversionFailureKind.CallbackError);
+        result.CallbackException.Should().BeOfType<InvalidOperationException>();
     }
 
     private static Task<ConversionResult> ConvertAsync(WkHtmlToXEngine engine, bool image) =>
