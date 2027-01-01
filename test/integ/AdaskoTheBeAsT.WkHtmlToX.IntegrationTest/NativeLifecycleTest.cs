@@ -132,7 +132,7 @@ public sealed class NativeLifecycleTest
         {
             entered.Wait(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken).Should().BeTrue();
             var stopping = host.StopAsync(deadline.Token);
-#if NET8_0_OR_GREATER
+#if NET
             await deadline.CancelAsync();
 #else
             deadline.Cancel();

@@ -1,5 +1,5 @@
+using System;
 using System.ComponentModel;
-using System.IO;
 using AdaskoTheBeAsT.WkHtmlToX.Exceptions;
 
 namespace AdaskoTheBeAsT.WkHtmlToX.Loaders;
@@ -13,32 +13,20 @@ internal sealed class LibraryLoaderWindows
     {
         // https://docs.microsoft.com/en-us/dotnet/core/rid-catalog
         var runtimeIdentifier = $"win-{GetProcessorArchitecture()}";
-        var paths = GetPaths(runtimeIdentifier, LibraryName);
+        var path = ResolveLibraryPath(runtimeIdentifier, runtimeIdentifier, LibraryName);
 
-        foreach (var path in paths)
+        try
         {
-            if (string.IsNullOrEmpty(path))
-            {
-                continue;
-            }
-
-            if (!File.Exists(path))
-            {
-                continue;
-            }
-
-            try
-            {
-                NativeLibraryBinding.Load(path);
-                return;
-            }
-            catch (Win32Exception ex)
-            {
-                throw new DllNotLoadedException($"LoadLibrary failed: {path}", ex);
-            }
+            _ = NativeLibraryBinding.Load(path);
         }
-
-        throw new DllNotLoadedException();
+        catch (Win32Exception ex)
+        {
+            throw new DllNotLoadedException($"LoadLibrary failed: {path}", ex);
+        }
+        catch (DllNotFoundException ex)
+        {
+            throw new DllNotLoadedException($"LoadLibrary failed: {path}", ex);
+        }
     }
 
     public override void Release()

@@ -24,7 +24,7 @@ internal sealed class LibraryLoaderFactory
 
     private static bool IsAbsolutePath(string path)
     {
-#if NET8_0_OR_GREATER
+#if NET
         return Path.IsPathFullyQualified(path);
 #else
         var root = Path.GetPathRoot(path);

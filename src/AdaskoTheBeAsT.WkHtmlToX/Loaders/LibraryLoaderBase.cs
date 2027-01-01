@@ -1,7 +1,9 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
+using AdaskoTheBeAsT.WkHtmlToX.Exceptions;
 
 namespace AdaskoTheBeAsT.WkHtmlToX.Loaders;
 
@@ -9,9 +11,6 @@ namespace AdaskoTheBeAsT.WkHtmlToX.Loaders;
 internal abstract class LibraryLoaderBase
     : ILibraryLoader
 {
-    private const string NativeFolder = "native";
-    private const string RuntimesFolder = "runtimes";
-
     internal string? ExplicitPath { get; set; }
 
     public abstract void Load();
@@ -38,33 +37,29 @@ internal abstract class LibraryLoaderBase
 
     protected static string GetProcessorArchitecture() => GetProcessorArchitecture(RuntimeInformation.ProcessArchitecture);
 
-    protected static string GetRuntimeLibraryPath(
-        string rootDirectory,
+    protected string ResolveLibraryPath(
         string runtimeIdentifier,
+        string fallbackRuntimeIdentifier,
         string libraryName)
     {
-        return Path.Combine(rootDirectory, RuntimesFolder, runtimeIdentifier, NativeFolder, libraryName);
-    }
+        var resolvedPath = NativeLibraryPathResolver.Resolve(
+            libraryName,
+            new NativeLibraryPathResolutionOptions
+            {
+                BaseDirectory = GetCurrentDir(),
+                ConfiguredPath = ExplicitPath,
+                RuntimeIdentifier = runtimeIdentifier,
+                FallbackRuntimeIdentifier = fallbackRuntimeIdentifier,
+            });
 
-    protected static string GetCurrentDirectoryLibraryPath(
-        string rootDirectory,
-        string libraryName)
-    {
-        return Path.Combine(rootDirectory, libraryName);
-    }
-
-    protected string[] GetPaths(string runtimeIdentifier, string libraryName)
-    {
-        if (ExplicitPath is not null)
+#pragma warning disable SCS0018 // Path comes from trusted configuration or application base directory probing.
+        if (!Path.IsPathRooted(resolvedPath) || !File.Exists(resolvedPath))
+#pragma warning restore SCS0018
         {
-            return [ExplicitPath];
+            throw new DllNotLoadedException();
         }
 
-        return
-        [
-            GetRuntimeLibraryPath(GetCurrentDir(), runtimeIdentifier, libraryName),
-            GetCurrentDirectoryLibraryPath(GetCurrentDir(), libraryName),
-        ];
+        return resolvedPath;
     }
 
     protected abstract void Dispose(bool disposing);

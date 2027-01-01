@@ -31,7 +31,7 @@ public static class WkHtmlToXHostingServiceCollectionExtensions
         WkHtmlToXConfiguration configuration,
         Action<ExecutionWorkerOptions>? configureWorker = null)
     {
-#if NET8_0_OR_GREATER
+#if NET
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configuration);
 #else

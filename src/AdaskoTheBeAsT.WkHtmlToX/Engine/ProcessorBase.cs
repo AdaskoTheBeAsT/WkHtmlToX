@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using System.Threading;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
 using AdaskoTheBeAsT.WkHtmlToX.EventDefinitions;
 using AdaskoTheBeAsT.WkHtmlToX.Exceptions;
@@ -13,15 +15,14 @@ using ErrorEventArgs = AdaskoTheBeAsT.WkHtmlToX.EventDefinitions.ErrorEventArgs;
 namespace AdaskoTheBeAsT.WkHtmlToX.Engine;
 
 internal abstract class ProcessorBase
+    : IProcessorCallbackLifecycle
 {
+    private static readonly IReadOnlyList<string> EmptyWarnings = Array.AsReadOnly(Array.Empty<string>());
+
     private readonly WkHtmlToXConfiguration _configuration;
     private readonly List<string> _warnings = [];
-    private Exception? _callbackFailure;
-    private StringCallback? _warningCallback;
-    private StringCallback? _errorCallback;
-    private VoidCallback? _phaseChangedCallback;
-    private IntCallback? _progressChangedCallback;
-    private IntCallback? _finishedCallback;
+    private readonly NativeCallbackShutdownCoordinator _callbackShutdown = new();
+    private bool _hasRegisteredCallbacks;
 
     protected ProcessorBase(WkHtmlToXConfiguration configuration)
     {
@@ -30,12 +31,23 @@ internal abstract class ProcessorBase
 
     public ISettings? ProcessingDocument { get; internal set; }
 
-    protected internal bool HasRegisteredCallbacks =>
-        _warningCallback is not null
-        || _errorCallback is not null
-        || _phaseChangedCallback is not null
-        || _progressChangedCallback is not null
-        || _finishedCallback is not null;
+    protected internal bool HasRegisteredCallbacks => _hasRegisteredCallbacks;
+
+    protected abstract IWkHtmlToXModule Module { get; }
+
+    public void QuiesceCallbacks(Action onNativeClose)
+    {
+        var result = _callbackShutdown.Shutdown(
+            Timeout.InfiniteTimeSpan,
+            onNativeClose: onNativeClose);
+        if (result.CloseException is not null)
+        {
+            ExceptionDispatchInfo.Capture(result.CloseException).Throw();
+        }
+    }
+
+    internal bool TryEnterCallback(out NativeCallbackActivityScope scope) =>
+        _callbackShutdown.TryEnterCallback(out scope);
 
     protected internal void RegisterEvents(IntPtr converter)
     {
@@ -44,41 +56,21 @@ internal abstract class ProcessorBase
             throw new ArgumentException("converter pointer cannot be zero", nameof(converter));
         }
 
-        if (_configuration.PhaseChangedAction != null)
+        if (Module is IWkHtmlToXUnmanagedCallbackModule unmanagedModule)
         {
-            _phaseChangedCallback = pointer => CaptureCallback(() => OnPhaseChanged(pointer));
-            SetPhaseChangedCallback(converter, _phaseChangedCallback);
+            RegisterUnmanagedEvents(unmanagedModule, converter);
+        }
+        else
+        {
+            RegisterManagedEvents(converter);
         }
 
-        if (_configuration.ProgressChangedAction != null)
-        {
-            _progressChangedCallback = (pointer, progress) => CaptureCallback(() => OnProgressChanged(pointer, progress));
-            SetProgressChangedCallback(converter, _progressChangedCallback);
-        }
-
-        if (_configuration.FinishedAction != null)
-        {
-            _finishedCallback = (_, success) => CaptureCallback(() => OnFinished(success));
-            SetFinishedCallback(converter, _finishedCallback);
-        }
-
-        _warningCallback = (_, message) => CaptureCallback(() => OnWarning(message));
-        SetWarningCallback(converter, _warningCallback);
-
-        if (_configuration.ErrorAction != null)
-        {
-            _errorCallback = (_, message) => CaptureCallback(() => OnError(message));
-            SetErrorCallback(converter, _errorCallback);
-        }
+        _hasRegisteredCallbacks = true;
     }
 
     protected internal void ReleaseRegisteredCallbacks()
     {
-        _warningCallback = null;
-        _errorCallback = null;
-        _phaseChangedCallback = null;
-        _progressChangedCallback = null;
-        _finishedCallback = null;
+        _hasRegisteredCallbacks = false;
     }
 
     protected internal void OnPhaseChanged(IntPtr converter)
@@ -131,35 +123,6 @@ internal abstract class ProcessorBase
         _configuration.FinishedAction?.Invoke(eventArgs);
     }
 
-#if NET462
-    protected internal void OnError(IntPtr messagePointer)
-    {
-        if (_configuration.ErrorAction == null)
-        {
-            return;
-        }
-
-        var message = Utf8Interop.PtrToString(messagePointer);
-
-        var eventArgs = new ErrorEventArgs(
-            ProcessingDocument,
-            message);
-
-        _configuration.ErrorAction?.Invoke(eventArgs);
-    }
-
-    protected internal void OnWarning(IntPtr messagePointer)
-    {
-        var message = Utf8Interop.PtrToString(messagePointer);
-        RecordWarning(message);
-
-        var eventArgs = new WarningEventArgs(
-            ProcessingDocument,
-            message);
-
-        _configuration.WarningAction?.Invoke(eventArgs);
-    }
-#else
     protected internal void OnError(string? message)
     {
         if (_configuration.ErrorAction == null)
@@ -184,7 +147,6 @@ internal abstract class ProcessorBase
 
         _configuration.WarningAction?.Invoke(eventArgs);
     }
-#endif
 
     protected internal ConversionResult ExecuteConversion(
         ISettings document,
@@ -193,65 +155,41 @@ internal abstract class ProcessorBase
         Func<int, Stream> createStreamFunc,
         CancellationToken cancellationToken)
     {
-        ProcessingDocument = document;
-        _callbackFailure = null;
-        _warnings.Clear();
-        var converter = IntPtr.Zero;
-        var failureKind = ConversionFailureKind.NativeRuntimeError;
-        Exception? failure = null;
-        var httpErrorCode = 0;
-        try
+        if (!_callbackShutdown.TryEnterSubmission(out var submissionScope))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            converter = createConverter.Invoke();
-            RegisterEvents(converter);
-            cancellationToken.ThrowIfCancellationRequested();
-            var converted = module.Convert(converter);
-            httpErrorCode = module.GetHttpErrorCode(converter);
-            if (converted)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                (failureKind, failure) = WriteOutput(module, converter, createStreamFunc, cancellationToken);
-            }
-            else
-            {
-                failureKind = ConversionFailureKind.ConversionError;
-            }
-        }
-        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
-        {
-            failureKind = ConversionFailureKind.Cancellation;
-            failure = exception;
-        }
-        catch (Exception exception)
-        {
-            if (converter == IntPtr.Zero)
-            {
-                failureKind = exception switch
-                {
-                    ArgumentException or HtmlContentEmptyException or HtmlContentStreamTooLargeException => ConversionFailureKind.InvalidInput,
-                    IOException => ConversionFailureKind.InputReadError,
-                    _ => ConversionFailureKind.NativeRuntimeError,
-                };
-            }
-
-            failure = exception;
-        }
-        finally
-        {
-            (failureKind, failure) = DestroyConverter(module, converter, failureKind, failure);
+            throw new ObjectDisposedException(GetType().Name);
         }
 
-        failureKind = _callbackFailure is not null && failureKind == ConversionFailureKind.None
-            ? ConversionFailureKind.CallbackError
-            : failureKind;
+        using (submissionScope)
+        using (var callbackStateLease = NativeCallbackStatePool<ProcessorCallbackState>.RentLease(static state => state.Reset()))
+        {
+            var callbackState = callbackStateLease.State;
+            callbackState.Bind(this);
+            using var callbackScope = ProcessorNativeCallbacks.PushState(callbackState);
 
-        return new ConversionResult(
-            failureKind,
-            httpErrorCode,
-            failure,
-            _callbackFailure,
-            Array.AsReadOnly(_warnings.ToArray()));
+            var (failureKind, httpErrorCode, failure) = RunNativeConversion(
+                document,
+                createConverter,
+                module,
+                createStreamFunc,
+                cancellationToken);
+
+            var callbackFailure = callbackState.Boundary.CapturedException;
+            failureKind = callbackFailure is not null && failureKind == ConversionFailureKind.None
+                ? ConversionFailureKind.CallbackError
+                : failureKind;
+
+            var warnings = _warnings.Count == 0
+                ? EmptyWarnings
+                : Array.AsReadOnly(_warnings.ToArray());
+
+            return new ConversionResult(
+                failureKind,
+                httpErrorCode,
+                failure,
+                callbackFailure,
+                warnings);
+        }
     }
 
     protected internal void ApplyConfig(IntPtr config, ISettings? settings, bool useGlobal, string? prefix = null)
@@ -292,14 +230,13 @@ internal abstract class ProcessorBase
 
     protected internal void Apply(IntPtr config, string? prefix, string name, object value, bool useGlobal)
     {
-#if !NET8_0_OR_GREATER
+#if NET
+        ArgumentNullException.ThrowIfNull(value);
+#else
         if (value is null)
         {
             throw new ArgumentNullException(nameof(value));
         }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(value);
 #endif
         var type = value.GetType();
 
@@ -407,6 +344,125 @@ internal abstract class ProcessorBase
         }
     }
 
+    private void RegisterUnmanagedEvents(
+        IWkHtmlToXUnmanagedCallbackModule unmanagedModule,
+        IntPtr converter)
+    {
+        if (_configuration.PhaseChangedAction != null)
+        {
+            unmanagedModule.SetPhaseChangedCallbackPointer(converter, ProcessorNativeCallbacks.PhaseChangedPointer);
+        }
+
+        if (_configuration.ProgressChangedAction != null)
+        {
+            unmanagedModule.SetProgressChangedCallbackPointer(converter, ProcessorNativeCallbacks.ProgressChangedPointer);
+        }
+
+        if (_configuration.FinishedAction != null)
+        {
+            unmanagedModule.SetFinishedCallbackPointer(converter, ProcessorNativeCallbacks.FinishedPointer);
+        }
+
+        unmanagedModule.SetWarningCallbackPointer(converter, ProcessorNativeCallbacks.WarningPointer);
+
+        if (_configuration.ErrorAction != null)
+        {
+            unmanagedModule.SetErrorCallbackPointer(converter, ProcessorNativeCallbacks.ErrorPointer);
+        }
+    }
+
+    private void RegisterManagedEvents(IntPtr converter)
+    {
+        if (_configuration.PhaseChangedAction != null)
+        {
+            SetPhaseChangedCallback(converter, ProcessorNativeCallbacks.PhaseChangedManagedDelegate);
+        }
+
+        if (_configuration.ProgressChangedAction != null)
+        {
+            SetProgressChangedCallback(converter, ProcessorNativeCallbacks.ProgressChangedManagedDelegate);
+        }
+
+        if (_configuration.FinishedAction != null)
+        {
+            SetFinishedCallback(converter, ProcessorNativeCallbacks.FinishedManagedDelegate);
+        }
+
+        SetWarningCallback(converter, ProcessorNativeCallbacks.WarningManagedDelegate);
+
+        if (_configuration.ErrorAction != null)
+        {
+            SetErrorCallback(converter, ProcessorNativeCallbacks.ErrorManagedDelegate);
+        }
+    }
+
+    private (ConversionFailureKind failureKind, int httpErrorCode, Exception? failure) RunNativeConversion(
+        ISettings document,
+        Func<IntPtr> createConverter,
+        IWkHtmlToXModule module,
+        Func<int, Stream> createStreamFunc,
+        CancellationToken cancellationToken)
+    {
+        ProcessingDocument = document;
+        _warnings.Clear();
+        var converter = IntPtr.Zero;
+        var failureKind = ConversionFailureKind.NativeRuntimeError;
+        Exception? failure = null;
+        var httpErrorCode = 0;
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            using (NativeExecutionGuard.EnterFrame())
+            {
+                converter = createConverter.Invoke();
+            }
+
+            RegisterEvents(converter);
+            cancellationToken.ThrowIfCancellationRequested();
+            bool converted;
+            using (NativeExecutionGuard.EnterFrame())
+            {
+                converted = module.Convert(converter);
+            }
+
+            httpErrorCode = module.GetHttpErrorCode(converter);
+            if (converted)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                (failureKind, failure) = WriteOutput(module, converter, createStreamFunc, cancellationToken);
+            }
+            else
+            {
+                failureKind = ConversionFailureKind.ConversionError;
+            }
+        }
+        catch (OperationCanceledException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            failureKind = ConversionFailureKind.Cancellation;
+            failure = exception;
+        }
+        catch (Exception exception)
+        {
+            if (converter == IntPtr.Zero)
+            {
+                failureKind = exception switch
+                {
+                    ArgumentException or HtmlContentEmptyException or HtmlContentStreamTooLargeException => ConversionFailureKind.InvalidInput,
+                    IOException => ConversionFailureKind.InputReadError,
+                    _ => ConversionFailureKind.NativeRuntimeError,
+                };
+            }
+
+            failure = exception;
+        }
+        finally
+        {
+            (failureKind, failure) = DestroyConverter(module, converter, failureKind, failure);
+        }
+
+        return (failureKind, httpErrorCode, failure);
+    }
+
     private (ConversionFailureKind kind, Exception? failure) DestroyConverter(
         IWkHtmlToXModule module,
         IntPtr converter,
@@ -417,7 +473,10 @@ internal abstract class ProcessorBase
         {
             if (converter != IntPtr.Zero)
             {
-                module.DestroyConverter(converter);
+                using (NativeExecutionGuard.EnterFrame())
+                {
+                    module.DestroyConverter(converter);
+                }
             }
 
             return (kind, failure);
@@ -434,24 +493,11 @@ internal abstract class ProcessorBase
         }
     }
 
-    private void CaptureCallback(Action callback)
-    {
-        try
-        {
-            callback.Invoke();
-        }
-        catch (Exception exception)
-        {
-            // Never unwind an application exception through a reverse-P/Invoke frame.
-            _callbackFailure ??= exception;
-        }
-    }
-
     private void RecordWarning(string message)
     {
         if (_warnings.Count < 32)
         {
-#if NET8_0_OR_GREATER
+#if NET
             _warnings.Add(message.Length <= 1024 ? message : message[..1024]);
 #else
             _warnings.Add(message.Length <= 1024 ? message : message.Substring(0, 1024));

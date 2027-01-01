@@ -15,6 +15,9 @@ public sealed partial class WkHtmlToXEngine
 {
     private readonly IExecutionWorker<WkHtmlToXSession> _worker;
     private readonly bool _ownsWorker;
+    private readonly ExecutionBudgetGate _requestGate;
+    private readonly ExecutionBudgetGate _outputGate;
+    private readonly ExecutionPipelineCoordinator _pipeline;
 
     public WkHtmlToXEngine(WkHtmlToXConfiguration configuration)
         : this(
@@ -32,6 +35,19 @@ public sealed partial class WkHtmlToXEngine
         _worker = worker ?? throw new ArgumentNullException(nameof(worker));
         _ownsWorker = ownsWorker;
         _requestOptions = (requestOptions ?? new WkHtmlToXRequestOptions()).Snapshot();
+        _requestGate = new ExecutionBudgetGate(
+            maxConcurrentOperations: _requestOptions.MaxConcurrentRequests,
+            maxTotalBytes: _requestOptions.MaxBufferedInputBytes,
+            maxBytesPerReservation: _requestOptions.MaxInputBytes);
+        _outputGate = new ExecutionBudgetGate(
+            maxConcurrentOperations: 0,
+            maxTotalBytes: _requestOptions.MaxBufferedOutputBytes,
+            maxBytesPerReservation: _requestOptions.MaxOutputBytes);
+        _pipeline = new ExecutionPipelineCoordinator(
+            onDrainedAsync: OnPipelineDrainedAsync,
+            defaultShutdownMode: (_worker as WkHtmlToXWorker)?.ShutdownMode ?? ExecutionShutdownMode.Drain,
+            disposeTimeout: (_worker as WkHtmlToXWorker)?.DisposeTimeout ?? Timeout.InfiniteTimeSpan,
+            isReentrant: _worker is IExecutionReentrancyGuard guard ? () => guard.IsReentrantThread : null);
         if (ownsWorker && worker is WkHtmlToXWorker nativeWorker)
         {
             nativeWorker.CoordinateShutdown(this);
@@ -80,7 +96,7 @@ public sealed partial class WkHtmlToXEngine
         ConvertWorkItemBase item,
         CancellationToken cancellationToken)
     {
-#if NET8_0_OR_GREATER
+#if NET
         ArgumentNullException.ThrowIfNull(item);
 #else
         if (item is null)
@@ -150,7 +166,7 @@ public sealed partial class WkHtmlToXEngine
     private static WkHtmlToXWorker CreateDefaultWorker(
         WkHtmlToXConfiguration configuration)
     {
-#if NET8_0_OR_GREATER
+#if NET
         ArgumentNullException.ThrowIfNull(configuration);
 #else
         if (configuration is null)
@@ -180,7 +196,7 @@ public sealed partial class WkHtmlToXEngine
                 (session, token) =>
                 {
                     // This gate is the native-start boundary, serialized with shutdown.
-                    if (IsPendingCanceled())
+                    if (_pipeline.IsPendingCancellationRequested)
                     {
                         return new ConversionResult(ConversionFailureKind.Cancellation);
                     }
@@ -222,7 +238,7 @@ public sealed partial class WkHtmlToXEngine
         }
     }
 
-#pragma warning disable S3871 // Private transport signal, caught inside the public conversion boundary.
+#pragma warning disable S3871 // Private signal caught inside the public conversion boundary.
     private sealed class NativeConversionException(ConversionResult result)
         : Exception("Native conversion failed.", result.Exception)
     {

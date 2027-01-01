@@ -13,7 +13,7 @@ internal sealed class RequestTestStream(bool gateReads = false, bool gateWrites 
 
     internal bool FailRead { get; set; }
 
-#if NET8_0_OR_GREATER
+#if NET
     public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
 #else
     public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
@@ -29,14 +29,14 @@ internal sealed class RequestTestStream(bool gateReads = false, bool gateWrites 
             throw new IOException("Test read failure.");
         }
 
-#if NET8_0_OR_GREATER
+#if NET
         return await base.ReadAsync(buffer, cancellationToken);
 #else
         return await base.ReadAsync(buffer, offset, count, cancellationToken);
 #endif
     }
 
-#if NET8_0_OR_GREATER
+#if NET
     public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
 #else
     public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
@@ -47,7 +47,7 @@ internal sealed class RequestTestStream(bool gateReads = false, bool gateWrites 
             await WaitForReleaseAsync();
         }
 
-#if NET8_0_OR_GREATER
+#if NET
         await base.WriteAsync(buffer, cancellationToken);
 #else
         await base.WriteAsync(buffer, offset, count, cancellationToken);

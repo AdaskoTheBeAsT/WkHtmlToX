@@ -619,7 +619,7 @@ public partial class PdfProcessorTest
             received.Should().NotBeNull();
             received.Should().NotBeSameAs(htmlContentByteArray);
             received.Should().HaveCount(htmlContentByteArray.Length + 1);
-#if NETCOREAPP3_0_OR_GREATER
+#if NET
             received[^1].Should().Be(byte.MinValue);
 #else
             received[received.Length - 1].Should().Be(byte.MinValue);

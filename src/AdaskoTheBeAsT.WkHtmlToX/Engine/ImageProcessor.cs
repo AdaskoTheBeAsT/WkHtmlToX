@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using AdaskoTheBeAsT.Interop.Unmanaged;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
 using AdaskoTheBeAsT.WkHtmlToX.Utils;
 
@@ -19,6 +20,8 @@ internal sealed class ImageProcessor
 
     public IWkHtmlToImageModule ImageModule { get; }
 
+    protected override IWkHtmlToXModule Module => ImageModule;
+
     public bool Convert(IHtmlToImageDocument? document, Func<int, Stream> createStreamFunc)
         => ConvertWithResult(document, createStreamFunc, CancellationToken.None).ToLegacyResult();
 
@@ -27,17 +30,16 @@ internal sealed class ImageProcessor
         Func<int, Stream> createStreamFunc,
         CancellationToken cancellationToken)
     {
-#if !NET8_0_OR_GREATER
+#if NET
+#pragma warning disable RCS1256 // Invalid argument null check
+        ArgumentNullException.ThrowIfNull(document);
+#pragma warning restore RCS1256 // Invalid argument null check
+#else
 #pragma warning disable RCS1256 // Invalid argument null check
         if (document is null)
         {
             throw new ArgumentNullException(nameof(document));
         }
-#pragma warning restore RCS1256 // Invalid argument null check
-#endif
-#if NET8_0_OR_GREATER
-#pragma warning disable RCS1256 // Invalid argument null check
-        ArgumentNullException.ThrowIfNull(document);
 #pragma warning restore RCS1256 // Invalid argument null check
 #endif
 
@@ -47,14 +49,13 @@ internal sealed class ImageProcessor
                 "No image settings is defined in document that was passed. At least one object must be defined.");
         }
 
-#if !NET8_0_OR_GREATER
+#if NET
+        ArgumentNullException.ThrowIfNull(createStreamFunc);
+#else
         if (createStreamFunc is null)
         {
             throw new ArgumentNullException(nameof(createStreamFunc));
         }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(createStreamFunc);
 #endif
 
         return ExecuteConversion(
@@ -68,14 +69,13 @@ internal sealed class ImageProcessor
     internal (IntPtr converterPtr, IntPtr globalSettingsPtr) CreateConverter(
         IHtmlToImageDocument document)
     {
-#if !NET8_0_OR_GREATER
+#if NET
+        ArgumentNullException.ThrowIfNull(document);
+#else
         if (document is null)
         {
             throw new ArgumentNullException(nameof(document));
         }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(document);
 #endif
         var globalSettings = IntPtr.Zero;
         var converter = IntPtr.Zero;
@@ -155,6 +155,6 @@ internal sealed class ImageProcessor
             NativeCleanup.Attempt(() => ImageModule.DestroyGlobalSetting(globalSettings), failures);
         }
 
-        NativeCleanup.ThrowIfFailed(failures, originalFailure);
+        NativeCleanup.ThrowIfFailed(failures, originalFailure, "Native conversion setup and cleanup failed.");
     }
 }

@@ -1,11 +1,10 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
-using AdaskoTheBeAsT.WkHtmlToX.Native;
-using AdaskoTheBeAsT.WkHtmlToX.Utils;
 
 namespace AdaskoTheBeAsT.WkHtmlToX.Modules;
 
+#pragma warning disable S6640 // Unsafe buffer pointers are bounded and validated in the base module.
 [ExcludeFromCodeCoverage]
 internal sealed class WkHtmlToImageModule
     : WkHtmlToXModule,
@@ -13,129 +12,128 @@ internal sealed class WkHtmlToImageModule
 {
     public override int Initialize(
         int useGraphics) =>
-        ImageNativeMethods.wkhtmltoimage_init(useGraphics);
+        Api.ImageInit(useGraphics);
 
-    public override int Terminate() => ImageNativeMethods.wkhtmltoimage_deinit();
+    public override int Terminate() => Api.ImageDeinit();
 
-    public override int ExtendedQt() => ImageNativeMethods.wkhtmltoimage_extended_qt();
+    public override int ExtendedQt() => Api.ImageExtendedQt();
 
-    public override IntPtr CreateGlobalSettings() => ImageNativeMethods.wkhtmltoimage_create_global_settings();
+    public override IntPtr CreateGlobalSettings() => Api.ImageCreateGlobalSettings();
 
     public override void DestroyGlobalSetting(
         IntPtr settings) =>
-        ImageNativeMethods.wkhtmltoimage_destroy_global_settings(settings);
+        Api.ImageDestroyGlobalSettings(settings);
 
     public override int SetGlobalSetting(
         IntPtr settings,
         string name,
         string? value) =>
-        ImageNativeMethods.wkhtmltoimage_set_global_setting(
+        Api.ImageSetGlobalSetting(
             settings,
             name,
             value);
 
     public override IntPtr CreateConverter(
         IntPtr globalSettings) =>
-        ImageNativeMethods.wkhtmltoimage_create_converter(globalSettings, IntPtr.Zero);
+        Api.ImageCreateConverter(globalSettings, IntPtr.Zero);
 
     public override void DestroyConverter(
         IntPtr converter) =>
-        ImageNativeMethods.wkhtmltoimage_destroy_converter(converter);
+        Api.ImageDestroyConverter(converter);
 
-    public override void SetWarningCallback(
+    public override void SetWarningCallbackPointer(
         IntPtr converter,
-        StringCallback callback) =>
-        ImageNativeMethods.wkhtmltoimage_set_warning_callback(
+        IntPtr callback) =>
+        Api.ImageSetWarningCallback(
             converter,
             callback);
 
-    public override void SetErrorCallback(
+    public override void SetErrorCallbackPointer(
         IntPtr converter,
-        StringCallback callback) =>
-        ImageNativeMethods.wkhtmltoimage_set_error_callback(
+        IntPtr callback) =>
+        Api.ImageSetErrorCallback(
             converter,
             callback);
 
-    public override void SetPhaseChangedCallback(
+    public override void SetPhaseChangedCallbackPointer(
         IntPtr converter,
-        VoidCallback callback) =>
-        ImageNativeMethods.wkhtmltoimage_set_phase_changed_callback(
+        IntPtr callback) =>
+        Api.ImageSetPhaseChangedCallback(
             converter,
             callback);
 
-    public override void SetProgressChangedCallback(
+    public override void SetProgressChangedCallbackPointer(
         IntPtr converter,
-        IntCallback callback) =>
-        ImageNativeMethods.wkhtmltoimage_set_progress_changed_callback(
+        IntPtr callback) =>
+        Api.ImageSetProgressChangedCallback(
             converter,
             callback);
 
-    public override void SetFinishedCallback(
+    public override void SetFinishedCallbackPointer(
         IntPtr converter,
-        IntCallback callback) =>
-        ImageNativeMethods.wkhtmltoimage_set_finished_callback(
+        IntPtr callback) =>
+        Api.ImageSetFinishedCallback(
             converter,
             callback);
 
     public override bool Convert(
         IntPtr converter) =>
-        ImageNativeMethods.wkhtmltoimage_convert(converter);
+        Api.ImageConvert(converter) != 0;
 
     public override int GetCurrentPhase(
         IntPtr converter) =>
-        ImageNativeMethods.wkhtmltoimage_current_phase(
+        Api.ImageCurrentPhase(
             converter);
 
     public override int GetPhaseCount(
         IntPtr converter) =>
-        ImageNativeMethods.wkhtmltoimage_phase_count(
+        Api.ImagePhaseCount(
             converter);
 
     public override int GetHttpErrorCode(
         IntPtr converter) =>
-        ImageNativeMethods.wkhtmltoimage_http_error_code(
+        Api.ImageHttpErrorCode(
             converter);
 
-    protected override int GetGlobalSettingImpl(
+    protected override unsafe int GetGlobalSettingImpl(
         IntPtr settings,
         string name,
-        byte[] buffer)
-    {
-#if !NET8_0_OR_GREATER
-        if (buffer is null)
-        {
-            throw new ArgumentNullException(nameof(buffer));
-        }
-#endif
-#if NET8_0_OR_GREATER
-        ArgumentNullException.ThrowIfNull(buffer);
-#endif
-        return ImageNativeMethods.wkhtmltoimage_get_global_setting(
+        byte* buffer,
+        int bufferSize) =>
+        Api.ImageGetGlobalSetting(
             settings,
             name,
             buffer,
-            buffer.Length);
-    }
+            bufferSize);
 
     protected override int GetOutputImpl(
         IntPtr converter,
-        out IntPtr data) =>
-        ImageNativeMethods.wkhtmltoimage_get_output(
-            converter,
-            out data);
+        out IntPtr data)
+    {
+#if NET
+        var rawLength = Api.ImageGetOutput(converter, out var rawData).Value;
+        data = rawData;
+        return ValidateNativeOutputLength(rawLength, data);
+#else
+        var length = Api.ImageGetOutput(converter, out var rawData);
+        data = rawData;
+        return length;
+#endif
+    }
 
     protected override IntPtr GetLibraryVersionImpl() =>
-        ImageNativeMethods.wkhtmltoimage_version();
+        Api.ImageVersion();
 
     protected override IntPtr GetPhaseDescriptionImpl(
         IntPtr converter,
         int phase) =>
-        ImageNativeMethods.wkhtmltoimage_phase_description(
+        Api.ImagePhaseDescription(
             converter,
             phase);
 
     protected override IntPtr GetProgressStringImpl(
         IntPtr converter) =>
-        ImageNativeMethods.wkhtmltoimage_progress_string(
+        Api.ImageProgressString(
             converter);
 }
+#pragma warning restore S6640

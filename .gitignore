@@ -364,3 +364,8 @@ NDependOut/
 astra_plan.md
 
 packages.lock.json
+
+# Code coverage output
+coverage.xml
+coverage-report/
+coverage-intermediate/

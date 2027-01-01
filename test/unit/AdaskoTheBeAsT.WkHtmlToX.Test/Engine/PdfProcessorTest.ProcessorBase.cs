@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using AdaskoTheBeAsT.WkHtmlToX.Abstractions;
 using AdaskoTheBeAsT.WkHtmlToX.Engine;
 using AdaskoTheBeAsT.WkHtmlToX.EventDefinitions;
@@ -311,25 +310,10 @@ public partial class PdfProcessorTest
     {
         // Arrange
         const string errorMessage = "zażółć gęślą jaźń";
-#if NET462
-        var errorMessagePointer = StringToUtf8Pointer(errorMessage);
-        Action action = () => _sut.OnError(errorMessagePointer);
-
-        // Act and Assert
-        try
-        {
-            action.Should().NotThrow();
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(errorMessagePointer);
-        }
-#else
         Action action = () => _sut.OnError(errorMessage);
 
         // Act and Assert
         action.Should().NotThrow();
-#endif
     }
 
     [Fact]
@@ -350,25 +334,6 @@ public partial class PdfProcessorTest
             ProcessingDocument = doc,
         };
 
-#if NET462
-        var errorMessagePointer = StringToUtf8Pointer(errorMessage);
-        try
-        {
-            // Act
-            sut.OnError(errorMessagePointer);
-
-            // Assert
-            using (new AssertionScope())
-            {
-                result!.Document.Should().Be(doc);
-                result.Message.Should().Be(errorMessage);
-            }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(errorMessagePointer);
-        }
-#else
         // Act
         sut.OnError(errorMessage);
 
@@ -378,7 +343,6 @@ public partial class PdfProcessorTest
             result!.Document.Should().Be(doc);
             result.Message.Should().Be(errorMessage);
         }
-#endif
     }
 
     [Fact]
@@ -386,25 +350,10 @@ public partial class PdfProcessorTest
     {
         // Arrange
         const string warningMessage = "zażółć gęślą jaźń";
-#if NET462
-        var warningMessagePointer = StringToUtf8Pointer(warningMessage);
-        Action action = () => _sut.OnWarning(warningMessagePointer);
-
-        // Act and Assert
-        try
-        {
-            action.Should().NotThrow();
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(warningMessagePointer);
-        }
-#else
         Action action = () => _sut.OnWarning(warningMessage);
 
         // Act and Assert
         action.Should().NotThrow();
-#endif
     }
 
     [Fact]
@@ -425,25 +374,6 @@ public partial class PdfProcessorTest
             ProcessingDocument = doc,
         };
 
-#if NET462
-        var warningMessagePointer = StringToUtf8Pointer(warningMessage);
-        try
-        {
-            // Act
-            sut.OnWarning(warningMessagePointer);
-
-            // Assert
-            using (new AssertionScope())
-            {
-                result!.Document.Should().Be(doc);
-                result.Message.Should().Be(warningMessage);
-            }
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(warningMessagePointer);
-        }
-#else
         // Act
         sut.OnWarning(warningMessage);
 
@@ -453,7 +383,6 @@ public partial class PdfProcessorTest
             result!.Document.Should().Be(doc);
             result.Message.Should().Be(warningMessage);
         }
-#endif
     }
 
     [Fact]

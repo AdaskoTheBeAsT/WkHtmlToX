@@ -110,7 +110,7 @@ public sealed class RequestBudgetTest
             fixture.Loader.Verify(l => l.Load(), Times.Never);
             if (cancel)
             {
-#if NET8_0_OR_GREATER
+#if NET
                 await cancellation.CancelAsync();
 #else
                 cancellation.Cancel();

@@ -65,7 +65,7 @@ public sealed class WkHtmlToXConfiguration
 
     private static int GetPlatformId()
     {
-#if NET8_0_OR_GREATER
+#if NET
         if (OperatingSystem.IsWindows())
 #else
         if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.Windows))
@@ -74,7 +74,7 @@ public sealed class WkHtmlToXConfiguration
             return (int)PlatformID.Win32NT;
         }
 
-#if NET8_0_OR_GREATER
+#if NET
         return OperatingSystem.IsMacOS() ? (int)PlatformID.MacOSX : (int)PlatformID.Unix;
 #else
         return System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(System.Runtime.InteropServices.OSPlatform.OSX)

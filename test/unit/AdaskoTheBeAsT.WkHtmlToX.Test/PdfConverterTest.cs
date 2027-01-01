@@ -81,11 +81,10 @@ public class PdfConverterTest
                     e.AddConvertWorkItem(It.IsAny<ConvertWorkItemBase>(), It.IsAny<CancellationToken>()))
             .Callback<ConvertWorkItemBase, CancellationToken>((i, _) => i.TaskCompletionSource.SetResult(true));
 
-#if NET462_OR_GREATER
-        using var memoryStream = new MemoryStream();
-#endif
-#if NET8_0_OR_GREATER
+#if NET
         await using var memoryStream = new MemoryStream();
+#else
+        using var memoryStream = new MemoryStream();
 #endif
 
         var document = new HtmlToPdfDocument();
